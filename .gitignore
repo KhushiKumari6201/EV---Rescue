@@ -1,0 +1,22 @@
+# Dependencies
+node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Environment files (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Build / coverage output
+dist
+coverage
+
+# Editor / OS files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
