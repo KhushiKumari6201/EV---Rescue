@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/* EV Rescue brand tokens (Tailwind CSS v4 @theme).
+   They become utilities, e.g. bg-ev-dark, text-ev-light, bg-ev-grey, font-display. */
+@theme {
+  /* Brand colours: dark green, light green, white, light grey */
+  --color-ev-dark: #0b3d2e; /* deep forest green: hero, footer, headings */
+  --color-ev-forest: #0f4d39; /* lighter dark green for gradients/hover */
+  --color-ev-green: #1b7f4b; /* primary action green */
+  --color-ev-light: #a7e3bd; /* light green: highlights on dark surfaces */
+  --color-ev-mint: #e7f4ec; /* very light green tint for chips/cards */
+  --color-ev-grey: #f3f5f4; /* light grey page background */
+  --color-ev-ink: #10231c; /* main body text */
+  --color-ev-muted: #5a6b63; /* secondary text */
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Sora", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  /* Shadows */
+  --shadow-soft: 0 18px 50px -28px rgb(11 61 46 / 0.28);
+  --shadow-lift: 0 28px 70px -30px rgb(11 61 46 / 0.35);
+  --shadow-glow: 0 0 0 1px rgb(167 227 189 / 0.12), 0 30px 80px -30px rgb(167 227 189 / 0.35);
+
+  /* Motion */
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 11s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-ev-grey);
+    color: var(--color-ev-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: var(--color-ev-light);
+    color: var(--color-ev-dark);
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Subtle grid pattern for dark hero / CTA sections. */
+@utility bg-grid-soft {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
