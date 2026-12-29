@@ -10,6 +10,7 @@ export const CUSTOMER_NAV_GROUPS = [
     label: 'Services',
     items: [
       { label: 'Book Charging', to: '/customer/bookings/new', icon: 'bolt' },
+      { label: 'Emergency Charging', to: '/customer/bookings/emergency/new', icon: 'siren' },
       { label: 'My Bookings', to: '/customer/bookings', icon: 'calendar', end: true },
       { label: 'Roadside Help', to: '/customer/assistance/new', icon: 'siren' },
       { label: 'My Requests', to: '/customer/assistance', icon: 'wrench', end: true },

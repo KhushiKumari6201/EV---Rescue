@@ -4,35 +4,39 @@
 
 EV Rescue is an on-demand mobile EV charging and roadside assistance **web platform**. Service vans travel to the customer's location. One responsive website with role-based dashboards for **Customer**, **Driver** and **Admin**.
 
-> **Current stage:** Phase 6 (vehicle management) is complete. Customers can save their own EVs in **My Vehicles** (add/edit/delete, choose a default — see below); the Dashboard overview's "Saved vehicles" card shows the real count. The customer dashboard shell, real **My Profile** (edit name/phone, change password), customer sign-up, login for all three roles, JWT sessions and role-protected routes came in Phases 4–5. The remaining customer menu pages are clearly labelled "Coming soon" placeholders. Bookings, the sample charging-station map, payments and the driver/admin tools arrive in later phases.
+> **Current stage:** Phase 7 (booking flow and pricing — **estimate only**) is complete. Customers can pick a saved vehicle, set current/target charge, drop a Leaflet pin (or use their current location), and get a **server-calculated price estimate** (Standard or Emergency) with a booking-summary review page — but **no booking is saved yet**. Vehicle management (Phase 6), the customer dashboard shell + My Profile (Phase 5), and auth (Phase 4) are also complete. Saving bookings, the sample charging-station map, payments and the driver/admin tools arrive in later phases. **One-time setup for estimates:** run `npm run seed:pricing` in `server/` once (see Step 5) so the default price list exists.
 
 - Architecture and full plan: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - Project rules and phase status: [`AGENTS.md`](AGENTS.md)
 
 ---
 
-## What exists after Phase 6
+## What exists after Phase 7
 
 | App | What is set up |
 |---|---|
-| `server/` | Node.js + Express 5 (ES modules), Socket.IO attached (not used by pages yet), MongoDB via Mongoose. `User` model; `POST /api/auth/register` (customer only), `POST /api/auth/login`, `GET /api/auth/me`; `PUT /api/users/profile` (update own name + phone) and `PUT /api/users/change-password` (verify current password, then re-hash the new one); **new in Phase 6:** `Vehicle` model and customer-only CRUD under `/api/vehicles` (`GET/POST /`, `GET/PUT/DELETE /:id`, `PATCH /:id/default`) — every query is scoped to the token's owner, plates are normalized and unique among active vehicles, delete is a soft delete that promotes a new default; bcrypt hashing + JWT; `protect` / `authorize` middleware; `express-validator` validation; central error handler; rate limiting on login + sign-up; `npm run seed:admin` script; `GET /api/health`. |
-| `client/` | Vite + React 19 (JavaScript), Tailwind CSS v4 brand theme, React Router, Axios, socket.io-client, Leaflet + react-leaflet (installed). Full public website (Home, About, Services, How It Works, Pricing, Contact, 404), real **Login** and **Signup** pages, `AuthContext`, and a role-guarded **customer dashboard shell** at `/customer/*` (`CustomerLayout`: desktop sidebar, mobile drawer, topbar with name + logout). Real pages: **Dashboard overview**, **My Profile** and **My Vehicles** (card list, add/edit modal with popular-EV quick-fill, delete confirmation, set-default). Labelled "Coming soon" pages: Book Charging, My Bookings, Roadside Help, My Requests, Charging Stations, Notifications. Driver and admin dashboards are still clearly labelled placeholders at `/driver/dashboard` and `/admin/dashboard`. Auth-aware Navbar/Footer. |
+| `server/` | Node.js + Express 5 (ES modules), Socket.IO attached (not used by pages yet), MongoDB via Mongoose. `User` model; `POST /api/auth/register` (customer only), `POST /api/auth/login`, `GET /api/auth/me`; `PUT /api/users/profile` (update own name + phone) and `PUT /api/users/change-password` (verify current password, then re-hash the new one); `Vehicle` model and customer-only CRUD under `/api/vehicles` (`GET/POST /`, `GET/PUT/DELETE /:id`, `PATCH /:id/default`) — every query is scoped to the token's owner, plates are normalized and unique among active vehicles, delete is a soft delete that promotes a new default; **new in Phase 7:** `Pricing` model + `npm run seed:pricing` (seeded default: ₹49 + ₹18/kWh + ₹12/km after 5 free km + ₹150 emergency, 18% GST), server-side `priceCalculator`, `POST /api/bookings/estimate` (customer-only, returns the full breakdown, **saves nothing — there is no Booking yet**) and `GET /api/pricing/active` (any logged-in role); bcrypt hashing + JWT; `protect` / `authorize` middleware; `express-validator` validation; central error handler; rate limiting on login + sign-up; `npm run seed:admin` script; `GET /api/health`. |
+| `client/` | Vite + React 19 (JavaScript), Tailwind CSS v4 brand theme, React Router, Axios, socket.io-client, Leaflet + react-leaflet (installed). Full public website (Home, About, Services, How It Works, Pricing, Contact, 404), real **Login** and **Signup** pages, `AuthContext`, and a role-guarded **customer dashboard shell** at `/customer/*` (`CustomerLayout`: desktop sidebar, mobile drawer, topbar with name + logout). Real pages: **Dashboard overview**, **My Profile**, **My Vehicles** (card list, add/edit modal with popular-EV quick-fill, delete confirmation, set-default), **Book Charging** + **Emergency Charging** (same form: saved-vehicle select, current/target %, Standard/Emergency, manual address, Leaflet location picker with click/drag pin + "Use my current location" geolocation, server **Price Estimation** card) and **Booking Summary** review page (Confirm booking is disabled — bookings are not saved yet in Phase 7). Labelled "Coming soon" pages: My Bookings (explains estimates are not saved yet), Roadside Help, My Requests, Charging Stations, Notifications. Driver and admin dashboards are still clearly labelled placeholders at `/driver/dashboard` and `/admin/dashboard`. Auth-aware Navbar/Footer. |
 
 Installed server packages: `express`, `mongoose`, `dotenv`, `cors`, `bcryptjs`, `jsonwebtoken`, `socket.io`, `express-validator`, `helmet`, `morgan`, `express-rate-limit`, and dev-only `nodemon`.
 
 Installed client packages: `react`, `react-dom`, `react-router-dom`, `axios`, `socket.io-client`, `leaflet`, `react-leaflet`, `tailwindcss`, `@tailwindcss/vite`.
 
-> **Phase 6 scope and honest labels:**
+> **Phase 7 scope and honest labels:**
+> - **Estimates only — no booking is saved.** Book Charging shows the server breakdown with an "Estimate only" badge; the Booking Summary page's **Confirm booking** button is disabled and the page says plainly that booking saving arrives in the next phase. My Bookings therefore stays a labelled placeholder.
+> - **Price is always server-side.** The browser sends only vehicle id, current/target %, Standard/Emergency and distance `0`; the server prices from your saved vehicle's real battery size and the active `Pricing` list (seed it once with `npm run seed:pricing`). Client-sent price fields are ignored. Changing vehicle/percent/service clears the previous estimate so a stale total is never shown as current.
+> - **Travel is not charged in the estimate yet.** With no van assigned there is no server-known distance, so the distance fee is ₹0 and the card says travel is added once a van is assigned (the estimate API accepts `distanceKm` for later phases).
+> - **Location is honest:** the Leaflet pin comes from a map click/drag or the browser's own geolocation ("Use my current location"). If permission is denied or location is unavailable, the picker shows an error and sets **no** pin — it never invents coordinates. Map tiles are OpenStreetMap; if the map area is blank, check your connection (the form and estimate still work).
 > - **My Vehicles** is real: add, edit, delete and choose a default among **your own** vehicles. Only the signed-in customer's vehicles are ever returned — another customer's vehicle answers `404`, and drivers/admins get `403` from the vehicle APIs.
-> - The Dashboard overview's **Saved vehicles** card now shows your real vehicle count (with a **Live** badge). The other three stat cards still show `—` / **No data yet** because bookings and payments are not built yet — no invented numbers.
+> - The Dashboard overview's **Saved vehicles** card shows your real vehicle count (with a **Live** badge). The other three stat cards still show `—` / **No data yet** because saved bookings and payments do not exist yet — no invented numbers.
 > - Number plates are normalised (`mh 12-ab 1234` → `MH12AB1234`) and must be unique among active vehicles across all accounts; deleting a vehicle frees its plate. Deleting your default vehicle automatically promotes your newest remaining vehicle (the confirmation dialog tells you which one).
 > - The Add/Edit form's "popular EV" quick-fill (Tata, MG, Mahindra, Ather, Ola, etc.) only pre-fills editable fields — check battery/connector values match your own vehicle. Nothing is saved until you submit.
 > - **My Profile** is real: edit your name and phone number, and change your password. Email, role and active status cannot be changed here (the server rejects attempts). Changing your password keeps you signed in on this device; use the new password next time you log in.
-> - Book Charging, My Bookings, Roadside Help, My Requests, Charging Stations and Notifications are clearly labelled **Coming soon** placeholder pages. Every sidebar link works and says plainly that the tool is not built yet.
+> - My Bookings, Roadside Help, My Requests, Charging Stations and Notifications are clearly labelled **Coming soon** placeholder pages. Every sidebar link works and says plainly that the tool is not built yet.
 > - Driver and admin dashboards are still **Placeholder dashboard** screens showing only real account details from `/api/auth/me`.
-> - Public sign-up creates **customer** accounts only. Driver onboarding, the `Driver` profile and admin user management are not built yet; admin is created with the seed script.
+> - Public sign-up creates **customer** accounts only. Driver onboarding, the `Driver` profile and admin user/pricing management are not built yet; admin is created with the seed script.
 > - The public Contact form is still a browser-validated demo that states no message was sent; testimonials, contact details and the rate card are marked as sample/demo content.
-> - The client calls `/api/auth/*`, `/api/users/profile`, `/api/users/change-password` and `/api/vehicles*` only.
+> - The client calls `/api/auth/*`, `/api/users/profile`, `/api/users/change-password`, `/api/vehicles*` and `POST /api/bookings/estimate` only.
 
 ---
 
@@ -145,6 +149,24 @@ Good to know:
 - The password is hashed by the `User` model with bcrypt (12 rounds) before saving and is never printed.
 - If a variable is missing, the error lists only the variable **names**.
 
+### Seed the default prices (once, for the estimate flow)
+
+Price estimates need one active price list. With `MONGO_URI` set in `server/.env`, run:
+
+```powershell
+cd "D:\EV - Rescue\server"
+npm run seed:pricing
+```
+
+Expected output:
+
+```text
+[seed] Default price list created and activated: "Standard charging"
+[seed] Rates: base ₹49 + ₹18/kWh + ₹12/km after 5 free km + ₹150 emergency surcharge, GST 18%.
+```
+
+Running it again restores those defaults and re-activates the list (safe to repeat; it deactivates any other active charging list). Without it, Book Charging estimates return `400 PRICING_NOT_CONFIGURED` ("Charging prices are not set up yet…").
+
 ---
 
 ## Step 4 — Run both apps (two terminals)
@@ -210,7 +232,8 @@ Open **http://localhost:5173/** in your browser (use `localhost`, not `127.0.0.1
   - **Dashboard overview** (`/customer/dashboard`) — greeting, four stat cards (three still show `—` + **No data yet** because bookings/payments are not built; **Saved vehicles** shows your real count with a **Live** badge), quick actions for booking charging / roadside help / vehicles / stations, your real account details (name, email, phone, member since) and a short "what works today / not live yet" note.
   - **My Profile** (`/customer/profile`) — edit your name and phone number (email is read-only), and change your password with your current password as proof.
   - **My Vehicles** (`/customer/vehicles`) — your garage: cards for each saved EV (type, battery, connector, plate, added date, **Default** badge), **Add vehicle** / **Edit** modal form (with a popular-Indian-EV quick-fill dropdown), **Make default**, and **Delete** behind a confirmation dialog. An empty garage shows a "No vehicles yet" state with an add button.
-  - **Book Charging** (`/customer/bookings/new`), **My Bookings** (`/customer/bookings`), **Roadside Help** (`/customer/assistance/new`), **My Requests** (`/customer/assistance`), **Charging Stations** (`/customer/stations`), **Notifications** (`/customer/notifications`) — each opens a clearly labelled **Coming soon** placeholder page explaining what it will do, with links back to the dashboard and profile.
+  - **Book Charging** (`/customer/bookings/new`) + **Emergency Charging** (`/customer/bookings/emergency/new`) — estimate flow: choose a saved vehicle (your default is preselected), enter current/target charge, Standard/Emergency, optional manual address, and set your location on the Leaflet/OpenStreetMap picker (click/drag the pin or **Use my current location**). **Get my estimate** shows the server breakdown card; **Review booking summary** opens `/customer/bookings/new/summary` with vehicle/charging/location details and the same prices — **Confirm booking is disabled** because bookings are not saved yet (Phase 7).
+  - **My Bookings** (`/customer/bookings`), **Roadside Help** (`/customer/assistance/new`), **My Requests** (`/customer/assistance`), **Charging Stations** (`/customer/stations`), **Notifications** (`/customer/notifications`) — each opens a clearly labelled **Coming soon** placeholder page explaining what it will do, with links back to the dashboard and profile.
   - On desktop (≥1024 px wide) the sidebar is fixed on the left; on tablet/mobile it becomes an off-canvas drawer opened with the ☰ button and closed with the ✕, the backdrop, the Escape key or by choosing a link.
 - **Route protection** — opening `/customer/...`, `/driver/dashboard`, `/admin/dashboard` or `/dashboard` while logged out redirects to `/login` with a note ("Please log in to open that page."). After logging in you return to the page you wanted if it belongs to your role area (for example `/customer/profile`); otherwise you go to your own dashboard. Opening another role's pages while logged in (for example a customer opening `/admin/dashboard`, or a driver opening `/customer/dashboard`) redirects to your own dashboard. Unknown customer URLs (`/customer/does-not-exist`) return to `/customer/dashboard`.
 - **Session restore** — refreshing the page keeps you logged in: the saved token is checked with `GET /api/auth/me`. If the token is invalid/expired or the account was deactivated, the session is cleared and you are sent back to `/login`. Logging out (topbar, placeholder dashboard, navbar or mobile menu) clears the saved token and user and returns you to the home page.
@@ -222,6 +245,7 @@ Open **http://localhost:5173/** in your browser (use `localhost`, not `127.0.0.1
 - Customer Dashboard overview stat cards show `—` and **No data yet** until real data exists — nothing is invented. (Saved vehicles is a real count from `/api/vehicles` since Phase 6.)
 - The vehicle quick-fill battery/connector values are a labelled guide only; the form tells you to verify them against your own vehicle.
 - Unfinished customer pages are badged **Coming soon** and carry a "This page is a placeholder." note.
+- Book Charging / Emergency Charging / Booking Summary are badged **Estimate only** and state that no booking is saved or charged yet; the summary's Confirm button is disabled.
 - Driver and admin dashboards are badged **Placeholder dashboard** and say which tools are not built yet.
 - No external images are used — icons and illustrations are hand-written SVG and CSS.
 
@@ -265,9 +289,9 @@ Start both apps (Steps 3–4) and open <http://localhost:5173/>. Use a real, uni
 
 ### Customer dashboard shell, profile and password (Phase 5)
 
-12. **Sidebar links and placeholder pages:** while logged in as your customer, click every item in the sidebar (or mobile drawer): Dashboard overview, Book Charging, My Bookings, Roadside Help, My Requests, My Vehicles, Charging Stations, Notifications, My Profile. Each opens with no console errors, the current item is highlighted, the topbar shows the page name (on tablet/desktop width), and every unfinished page (all except Dashboard overview, My Profile and My Vehicles) shows the amber **Coming soon** badge, a "This page is a placeholder." note and **Back to dashboard** / **Go to my profile** buttons.
+12. **Sidebar links and placeholder pages:** while logged in as your customer, click every item in the sidebar (or mobile drawer): Dashboard overview, Book Charging, Emergency Charging, My Bookings, Roadside Help, My Requests, My Vehicles, Charging Stations, Notifications, My Profile. Each opens with no console errors, the current item is highlighted, and the topbar shows the page name (on tablet/desktop width). Finished pages (Dashboard overview, My Profile, My Vehicles) work directly; Book/Emergency Charging show the estimate form with **Estimate only** labelling; every unfinished page (My Bookings, Roadside Help, My Requests, Charging Stations, Notifications) shows the amber **Coming soon** badge, a "This page is a placeholder." note and **Back to dashboard** / **Go to my profile** buttons.
 13. **Mobile drawer:** narrow the browser below 1024 px (or use device emulation). The sidebar disappears and ☰ appears in the topbar. Open the drawer and close it four ways: the **✕** button, clicking the dimmed backdrop, pressing **Escape** (focus returns to ☰), and choosing a page link (the drawer closes on navigation). If the drawer is open and you press the browser **Back** button, the page changes and the drawer closes too. The page behind does not scroll while the drawer is open.
-14. **Dashboard overview:** the booking/rescue/spent stat cards still show `—` / **No data yet**, **Saved vehicles** shows your real vehicle count, each quick action opens its page (My vehicles now opens the real garage, without a Coming soon label), and **Edit profile** / **My Profile** open `/customer/profile`.
+14. **Dashboard overview:** the booking/rescue/spent stat cards still show `—` / **No data yet** (bookings are not saved yet), **Saved vehicles** shows your real vehicle count, each quick action opens its page (My vehicles opens the real garage without a Coming soon label; Book mobile charging opens the estimate form and is labelled "Estimate only — booking confirmation arrives in the next phase"), and **Edit profile** / **My Profile** open `/customer/profile`.
 15. **My Profile — edit name and phone:** on `/customer/profile`, **Save changes** and **Reset** stay disabled until something changes. Change your name and phone (e.g. `+91 90000 55599`) and click **Save changes** → a green "Your profile has been updated." message appears, the topbar name and initials update immediately, and the change survives a page refresh (and appears in `ev_rescue_user` in Local Storage).
     - Invalid values (a one-letter name, a short phone) show inline messages without calling the server.
     - Enter a phone number already used by another account (create a second account if needed) → "An account with this phone number already exists." appears under the phone field and nothing is saved.
@@ -289,6 +313,19 @@ Start both apps (Steps 3–4) and open <http://localhost:5173/>. Use a real, uni
 22. **Edit + Make default:** on the Tata card click **Edit** → fields are pre-filled; change the battery to `44` and save → "Vehicle updated successfully." and the card shows `44 kWh`. Then click **Make default** on its card → it becomes the default again. Open **Edit** on the current default vehicle → the "Make this my default vehicle" checkbox is ticked and locked, with text explaining why.
 23. **Delete:** click **Delete** on a vehicle → a confirmation dialog names the vehicle and plate. **Cancel** (or Escape) keeps it. Confirming removes the card with a "Vehicle deleted." message. If you delete your default vehicle while others remain, the dialog says which vehicle becomes the new default (the newest one) and the server message confirms it; deleting your only vehicle returns the garage to the empty state. A deleted vehicle's plate can be added again later.
 24. **Privacy:** log in with a second customer account → their garage is empty and none of your vehicles appear. (The API-level ownership checks are in the Postman vehicle steps below.)
+
+### Book Charging + pricing estimate (Phase 7)
+
+Prerequisite: `npm run seed:pricing` has been run in `server/` (Step 3) and you are logged in as a customer who has at least one saved vehicle (Phase 6 steps). If estimates say "Charging prices are not set up yet", run the seed and retry — see Troubleshooting.
+
+25. **Open Book Charging:** sidebar → **Book Charging** (`/customer/bookings/new`). The page says estimates only (nothing is booked or charged yet). Your **default vehicle is preselected** in the Vehicle dropdown (brand/model · plate · battery kWh · connector). Log in with a brand-new customer account instead → you see "You have no saved vehicles yet", a **Go to My Vehicles** button, and **Get my estimate** is disabled.
+26. **Validation:** leave the percents empty and submit → inline errors. Enter current `80` and target `20` (or equal values) → "Target charge must be higher than the current charge." Enter `101` → range error. Nothing is sent to the server for browser-side failures.
+27. **Location pin + geolocation:** the map (Leaflet/OpenStreetMap) starts at an all-India view. Click anywhere on the map → a pin drops and the text under the map shows its coordinates; drag the pin to fine-tune. Click **Use my current location** → the browser asks for permission: allow it and the pin moves to you (map zooms in); deny it (or if location is unavailable) → a friendly alert ("Location permission was denied… click the map to drop a pin") and **no** pin is invented. Typing in **Manual address (optional)** does not move the pin.
+28. **Get an estimate (Standard):** with a 40.5 kWh vehicle (Tata Nexon EV), set current `20`, target `80`, leave service **Standard**, and click **Get my estimate** → the Price Estimation card (badged **Estimate only**) shows: 24.3 kWh needed, Base/visit fee ₹49.00, Charging (24.3 kWh × ₹18.00) ₹437.40, Distance fee ₹0.00 ("travel is charged once a van is assigned"), Subtotal ₹486.40, GST (18%) ₹87.55, **Estimated total ₹573.95**. (Your kWh/total differ if your vehicle's battery differs — energy needed is battery × (target − current)/100.)
+29. **Estimate stays honest:** change the target to `90` → the estimate card disappears immediately (stale prices are cleared). Set it back to `80`, estimate again, then switch **Service type** to **Emergency** → the card clears; estimate again → an **Emergency surcharge ₹150.00** row appears and the total becomes **₹750.95** (for the 40.5 kWh example). Switch back to Standard if you like.
+30. **Booking Summary:** click **Review booking summary** → `/customer/bookings/new/summary` shows your vehicle, charge levels + kWh needed, service type, address/map-pin coordinates and the same price breakdown. **Confirm booking is disabled** with the note that bookings are not saved yet in Phase 7 — nothing was booked, charged, or saved. Refresh the summary page (or open the URL directly in a new tab) → you are redirected back to the estimate form because the summary data is not persisted. **Back to the estimate form** returns you to the form (Emergency summary returns to the Emergency page).
+31. **Emergency Charging page:** sidebar → **Emergency Charging** (`/customer/bookings/emergency/new`) → same form, but the Service type dropdown is preset to **Emergency and disabled**, with an Emergency badge in the header. Enter `20` → `80` on the 40.5 kWh vehicle and estimate → total **₹750.95** with the surcharge row, without touching the service type.
+32. **My Bookings honesty:** sidebar → **My Bookings** → still a **Coming soon** placeholder whose note says bookings are not saved yet and points you to Book Charging for estimates. There is no booking history because none is created in Phase 7.
 
 ---
 
@@ -410,7 +447,31 @@ Vehicle routes are **customer-only**: use a customer `{{token}}` in **Authorizat
 22. **Validation:** each of these → **422** with a matching `errors[].field` (nothing is saved): `vehicleType: "truck"`; `brand: "T"`; missing `model`; `batteryCapacityKwh: 0.4`, `301`, `"abc"` or `true`; `connectorType: "Type3"`; `plateNumber: "MH12"`; `isDefault: "yes"`. Also try sending server-owned fields — `{ ..., "owner": "<any id>" }` or `{ ..., "isActive": false }` → **422** ("Vehicle owner is set from your login…" / "Vehicle active status cannot be changed here."). A numeric **string** battery such as `"3.7"` is accepted and returned as the number `3.7`.
 23. **Update + default rules:** `PUT {{baseUrl}}/vehicles/{{vehicleId}}` with the full vehicle body but `batteryCapacityKwh: 44` → **200** "Vehicle updated successfully." (saving with its own unchanged plate is fine). `PUT {{baseUrl}}/vehicles/{{vehicle2Id}}` (the current default) with `"isDefault": false` → **422** on `isDefault` ("At least one vehicle must stay your default…"). `PATCH {{baseUrl}}/vehicles/{{vehicleId}}/default` (no body needed) → **200** "Tata Nexon EV is now your default vehicle."; a following list shows exactly one default.
 24. **No IDOR:** switch the Authorization token to `{{tokenB}}` (the second customer). `GET`, `PUT` (full valid body), `PATCH .../default` and `DELETE` on `{{vehicleId}}` → all **404** `{ "success": false, "message": "Vehicle not found.", "code": "VEHICLE_NOT_FOUND" }`, and `GET {{baseUrl}}/vehicles` stays empty. A made-up id (`/vehicles/not-an-id`, `/vehicles/64b64c000000000000000000`) gives the same 404. Restore `{{token}}`. (A driver or admin token gets **403** on every vehicle route.)
-25. **Delete + default promotion + plate reuse:** with `{{token}}`, make sure `{{vehicleId}}` is the default (step 23), then `DELETE {{baseUrl}}/vehicles/{{vehicleId}}` → **200**; the message names the new default (the Ather) and `data.defaultVehicleId` equals `{{vehicle2Id}}`. `GET {{baseUrl}}/vehicles/{{vehicleId}}` → **404**. Re-sending the step-19 POST (same plate `MH12AB1234`) now succeeds → **201**. Finally `DELETE {{baseUrl}}/vehicles/{{vehicle2Id}}` (not the default) → **200** `"Vehicle deleted."` with `data.defaultVehicleId: null`, and the remaining default is unchanged.
+25. **Delete + default promotion + plate reuse:** with `{{token}}`, make sure `{{vehicleId}}` is the default (step 23), then `DELETE {{baseUrl}}/vehicles/{{vehicleId}}` → **200**; the message names the new default (the Ather) and `data.defaultVehicleId` equals `{{vehicle2Id}}`. `GET {{baseUrl}}/vehicles/{{vehicleId}}` → **404**. Re-sending the step-19 POST (same plate `MH12AB1234`) now succeeds → **201** (copy the new `data.vehicle.id` back into `vehicleId`). Finally `DELETE {{baseUrl}}/vehicles/{{vehicle2Id}}` (not the default) → **200** `"Vehicle deleted."` with `data.defaultVehicleId: null`, and the remaining default is unchanged.
+
+### Pricing + estimate (Phase 7 — `/api/pricing`, `/api/bookings/estimate`)
+
+Prerequisite: the default price list is seeded (`npm run seed:pricing` in `server/`, Step 3). Estimates are **customer-only** and **save nothing** (there is no Booking yet): use `{{token}}` below; no token → **401**, a driver/admin token → **403**. The examples use the 40.5 kWh Tata from step 19 (`{{vehicleId}}`, re-created in step 25).
+
+26. **Seed + active pricing:** in `server/` run `npm run seed:pricing` → creates/updates and activates "Standard charging" (base ₹49, ₹18/kWh, ₹12/km after 5 free km, ₹150 emergency surcharge, GST 18%). Running it again restores the same defaults (idempotent). Then `GET {{baseUrl}}/pricing/active` (Bearer `{{token}}`) → **200** with `data.pricing` showing those rates and `isActive: true` (no `__v`). Without a token → **401**. `GET {{baseUrl}}/pricing/active?serviceType=roadside` → **400** `PRICING_NOT_CONFIGURED` (no roadside list is seeded yet); `?serviceType=bogus` → **422**.
+27. **Standard estimate:** `POST {{baseUrl}}/bookings/estimate` (Bearer `{{token}}`) → raw JSON:
+    ```json
+    { "vehicleId": "{{vehicleId}}", "currentPercent": 20, "targetPercent": 80, "serviceType": "standard", "distanceKm": 0 }
+    ```
+    Send → **200** `"Estimate calculated."` with `data.estimate`:
+    ```json
+    {
+      "requiredKwh": 24.3, "chargingCost": 437.4, "distanceFee": 0, "emergencySurcharge": 0,
+      "baseFee": 49, "subtotal": 486.4, "gstPercent": 18, "gstAmount": 87.55,
+      "totalAmount": 573.95, "currency": "INR", "serviceType": "standard",
+      "vehicle": { "brand": "Tata", "model": "Nexon EV", "plateNumber": "MH12AB1234", "batteryCapacityKwh": 40.5 },
+      "saved": false
+    }
+    ```
+    (Other fields: `chargeableKm`, `freeKm`, `perKwhRate`, `perKmRate`, `isEmergency: false`, `pricingId`, `vehicleId`, plus the full vehicle summary.) The battery size comes from the saved vehicle — try `"currentPercent": 0, "targetPercent": 100` → 40.5 kWh needed, total ₹918.04. Numeric strings (`"20"`) are accepted and returned as numbers.
+28. **Emergency + distance:** same request with `"serviceType": "emergency"` → `emergencySurcharge: 150`, `subtotal: 636.4`, `gstAmount: 114.55`, `totalAmount: 750.95`, `isEmergency: true`. With `"distanceKm": 9` (API-only for now; the web form always sends `0` because no van is assigned yet) → `chargeableKm: 4`, `distanceFee: 48`, standard total ₹630.59. `distanceKm: 5` → fee ₹0 (within free km).
+29. **Validation + ownership + ignored prices:** each → **422** with the named `errors[].field`: target ≤ current (e.g. 50→50 or 90→80 → `targetPercent`); `currentPercent: -1` or `targetPercent: 101` (range); `currentPercent: "abc"` or `true`; missing `currentPercent`/`vehicleId`; `serviceType: "express"`; `distanceKm: -1` or `1001`. Estimating with the **second** account's vehicle (`{{tokenB}}` + its vehicle id, or `{{token}}` + `{{vehicle2Id}}`) → **404** `VEHICLE_NOT_FOUND`, as do a malformed id (`not-an-id`) and a deleted vehicle. Adding fake money fields (`"totalAmount": 1, "chargingCost": 1`) changes nothing — the server total is still ₹573.95.
+30. **No active pricing (optional):** in MongoDB Compass set `isActive: false` on the "Standard charging" document in `pricings`, then repeat step 27 → **400** `{ "success": false, "message": "Charging prices are not set up yet…", "code": "PRICING_NOT_CONFIGURED" }`. Restore by running `npm run seed:pricing` again (or set `isActive: true`) → step 27 returns **200**. Note: calling estimate any number of times creates **no** `bookings` collection/documents — Phase 7 saves nothing.
 
 ---
 
@@ -419,6 +480,7 @@ Vehicle routes are **customer-only**: use a customer `{{token}}` in **Authorizat
 ```powershell
 cd "D:\EV - Rescue\server"
 npm run seed:admin
+npm run seed:pricing
 
 cd "D:\EV - Rescue\client"
 npm run lint
@@ -446,6 +508,8 @@ Press `Ctrl + C` in each terminal.
 | Auth requests fail and the browser shows "Cannot reach the API server…" | Terminal 1 is not running, or `client/.env` `VITE_API_URL` does not match the server `PORT`. Start the server / fix the URL and restart Vite. |
 | Login or signup returns 500 / database errors | Check `MONGO_URI` in `server/.env` and that Atlas allows your current IP. `GET /api/health` should say `"db": "connected"`. |
 | `npm run seed:admin` fails | Fill `MONGO_URI`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD` in `server/.env`; replace the placeholder password (min 8 chars); use an email that is not an existing customer/driver. |
+| Estimate says "Charging prices are not set up yet" / `400 PRICING_NOT_CONFIGURED` | The default price list has not been seeded (or was deactivated). In `server/` run `npm run seed:pricing`, then retry. `GET /api/pricing/active` with your token shows the same error until a list is active. |
+| `npm run seed:pricing` fails | It needs the same database connection as the API: check `MONGO_URI` in `server/.env` and Atlas IP access (`GET /api/health` → `"db": "connected"`). |
 | Login returns `429 RATE_LIMITED` while testing | You hit the rate limit (10 failed logins / 15 min per IP, or 20 registrations / hour). Wait, or restart the dev server to reset the in-memory counters. |
 | Browser console shows a CORS error | Open the client at exactly `http://localhost:5173` (not `127.0.0.1:5173`) so it matches `CLIENT_URL`. |
 | Refreshing a route like `/pricing` or `/customer/dashboard` returns 404 on a deployed host | Client-side routing needs the host to rewrite unknown paths to `index.html`. `npm run dev` and `npm run preview` already do this. |
@@ -454,7 +518,12 @@ Press `Ctrl + C` in each terminal.
 | "An account with this phone number already exists." / 409 on My Profile | Another account already has that phone number (spaces, dashes and `+` formatting are normalized). Use a different number — your other profile changes are not saved. |
 | I changed my password and my old password still works somewhere | Existing sign-in tokens are stateless JWTs and stay valid until they expire (`JWT_EXPIRES_IN`). Log out and log back in to use the new password; the old password no longer works for new logins. Changing a password does not sign out other devices yet (token revocation is a later-phase item). |
 | Topbar shows a different name / phone than My Profile after editing | The topbar reads the user saved by `AuthContext` (`updateUser`); save the profile form again or refresh — a refresh re-checks `/api/auth/me`. If the API server was restarted mid-edit, the save fails and the old values remain. |
-| A sidebar link says "Coming soon" | Those customer pages (Book Charging, My Bookings, Roadside Help, My Requests, Charging Stations, Notifications) are deliberate placeholders for later phases — the sidebar link works so the navigation shell is complete. (My Vehicles is a real tool since Phase 6.) |
+| A sidebar link says "Coming soon" | Those customer pages (My Bookings, Roadside Help, My Requests, Charging Stations, Notifications) are deliberate placeholders for later phases — the sidebar link works so the navigation shell is complete. (My Vehicles is real since Phase 6; Book/Emergency Charging estimate forms are real since Phase 7, but still save no booking.) |
+| Estimate fails with "Vehicle not found." | The estimate only uses **your own active** saved vehicles. Re-pick the vehicle on the form (a deleted vehicle, or another account's vehicle id sent via Postman, answers the same `404`). If your garage is empty, add a vehicle in My Vehicles first. |
+| My estimate disappeared after I changed a field | On purpose: changing vehicle, percents or service type clears the old estimate so a stale total is never shown. Press **Get my estimate** again. (Changing only the address or map pin keeps the estimate — location does not affect the Phase 7 price.) |
+| "Use my current location" does nothing / says permission denied | Geolocation needs permission and a secure context (`https` or `localhost`). Allow location for the site, or just click/drag on the map — the picker never invents a fallback pin. If the map tiles are blank, check your internet connection; the estimate itself does not need the map. |
+| Booking Summary sends me back to the form | The summary keeps its data in router state (nothing is saved in Phase 7), so refreshing it or opening the URL directly has no estimate to show and redirects to Book Charging. Reach it via **Review booking summary** after estimating. |
+| Distance fee is ₹0.00 in my estimate | Expected in Phase 7: no van is assigned yet, so there is no server-known travel distance to charge for. Travel beyond the first 5 free km is added in a later phase when a van is assigned (the estimate API accepts `distanceKm` for that). |
 | "A vehicle with this number plate already exists." when adding a vehicle | That plate belongs to an active vehicle (yours or another customer's — plates are unique across accounts, spaces/dashes/case ignored). Use the correct plate for this vehicle; a deleted vehicle's plate becomes available again. |
 | My Vehicles page is empty but I created vehicles in Postman | The page lists the vehicles of the account in your browser token. Log in (in Postman and the browser) with the **same** customer account, and check you did not switch `{{token}}`/`{{tokenB}}` in Postman. |
 | I cannot uncheck "Make this my default vehicle" | When editing your current default vehicle the checkbox is locked on purpose — the garage always keeps one default. Mark another vehicle as default first (its card's **Make default**, or tick the box while adding/editing that other vehicle). |
@@ -468,7 +537,8 @@ Press `Ctrl + C` in each terminal.
 ## Notes for the next phases
 
 - Public sign-up is **customer-only**. Driver accounts/onboarding, the `Driver` profile and admin user management are planned for later phases (see `AGENTS.md` → **Status**). Email changing, password reset and token revocation are not built yet.
-- Inside the customer shell, Dashboard overview, My Profile and My Vehicles are real; the other customer pages are labelled **Coming soon** placeholders until their tools are built in later phases (next: the sample charging-station map, then bookings). The driver and admin dashboards are still honest **Placeholder dashboard** screens.
+- Inside the customer shell, Dashboard overview, My Profile, My Vehicles and the Book/Emergency Charging **estimate** flow are real; the other customer pages are labelled **Coming soon** placeholders until their tools are built in later phases (next: the sample charging-station map, then saving bookings). The driver and admin dashboards are still honest **Placeholder dashboard** screens.
+- Phase 7 estimates save **no booking** — there is no Booking model/API yet, prices are seeded with `npm run seed:pricing`, and travel (distance fee) is ₹0 until a van can be assigned in the bookings phase.
 - Vehicles are customer-only today: there is no admin/driver view of a customer's garage yet, and deleting a vehicle that a future active booking uses will be blocked when bookings arrive.
 - An already-issued JWT stays valid until it expires, including after a password change (stateless JWT, no revocation list yet).
 - Images/uploads are not planned; maps will use Leaflet + OpenStreetMap tiles, and sample charging stations will be clearly labelled as simulated data.

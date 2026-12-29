@@ -7,8 +7,10 @@ import AdminDashboard from '../pages/admin/Dashboard.jsx'
 import Login from '../pages/auth/Login.jsx'
 import Signup from '../pages/auth/Signup.jsx'
 import AssistanceList from '../pages/customer/AssistanceList.jsx'
+import BookingSummary from '../pages/customer/BookingSummary.jsx'
 import Bookings from '../pages/customer/Bookings.jsx'
 import CustomerDashboard from '../pages/customer/Dashboard.jsx'
+import EmergencyBooking from '../pages/customer/EmergencyBooking.jsx'
 import NewAssistance from '../pages/customer/NewAssistance.jsx'
 import NewBooking from '../pages/customer/NewBooking.jsx'
 import Notifications from '../pages/customer/Notifications.jsx'
@@ -62,6 +64,8 @@ export default function AppRoutes() {
           <Route index element={<Navigate to="/customer/dashboard" replace />} />
           <Route path="dashboard" element={<CustomerDashboard />} />
           <Route path="bookings/new" element={<NewBooking />} />
+          <Route path="bookings/emergency/new" element={<EmergencyBooking />} />
+          <Route path="bookings/new/summary" element={<BookingSummary />} />
           <Route path="bookings" element={<Bookings />} />
           <Route path="assistance/new" element={<NewAssistance />} />
           <Route path="assistance" element={<AssistanceList />} />

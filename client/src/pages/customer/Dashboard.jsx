@@ -46,6 +46,8 @@ const QUICK_ACTIONS = [
     to: '/customer/bookings/new',
     icon: 'bolt',
     featured: true,
+    // Phase 7: the estimate form is live, but bookings are not saved yet.
+    note: 'Estimate only — booking confirmation arrives in the next phase',
   },
   {
     label: 'Request roadside help',
@@ -73,6 +75,7 @@ const WORKING_TODAY = [
   'Sign in securely and stay signed in with a JWT session',
   'Update your name, phone number and password in My Profile',
   'Save, edit and delete your vehicles in My Vehicles',
+  'Estimate a mobile-charging price before you book (booking saving arrives next phase)',
   'Open any tool in the sidebar — unfinished pages say so clearly',
 ]
 
@@ -183,10 +186,16 @@ export default function CustomerDashboard() {
                 <span className="mt-1 block text-sm leading-relaxed text-ev-muted">
                   {action.description}
                 </span>
-                {!action.live && (
+                {action.note ? (
                   <span className="mt-2 inline-block text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-amber-700">
-                    Coming soon
+                    {action.note}
                   </span>
+                ) : (
+                  !action.live && (
+                    <span className="mt-2 inline-block text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-amber-700">
+                      Coming soon
+                    </span>
+                  )
                 )}
               </span>
               <Icon
@@ -268,9 +277,9 @@ export default function CustomerDashboard() {
           <p className="mt-5 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
             <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <strong className="font-semibold">Not live yet:</strong> bookings, charging
-              stations, roadside requests, notifications and payments. Those pages are clearly
-              labelled as placeholders.
+              <strong className="font-semibold">Not live yet:</strong> saving bookings (you can
+              estimate a price today), charging stations, roadside requests, notifications and
+              payments. Unfinished pages are clearly labelled as placeholders.
             </span>
           </p>
         </section>
