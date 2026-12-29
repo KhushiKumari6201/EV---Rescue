@@ -1,11 +1,21 @@
 # Dependencies
+<<<<<<< HEAD
 node_modules/
+=======
+node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+>>>>>>> e14957e4329bbb7642fab5a378fca87bb2da6c9e
 
 # Environment files (NEVER commit real secrets)
 .env
 .env.*
 !.env.example
 
+<<<<<<< HEAD
 # Build output
 dist/
 build/
@@ -20,5 +30,14 @@ npm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 .idea/
+=======
+# Build / coverage output
+dist
+coverage
+
+# Editor / OS files
+.vscode
+.idea
+>>>>>>> e14957e4329bbb7642fab5a378fca87bb2da6c9e
 .DS_Store
 Thumbs.db
