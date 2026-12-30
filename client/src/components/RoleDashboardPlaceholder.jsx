@@ -9,25 +9,11 @@ import Container from './Container.jsx'
 import Icon from './Icon.jsx'
 import PageHeader from './PageHeader.jsx'
 
-// Honest placeholder content for the driver and admin roles (the customer area
-// moved to the real CustomerLayout in Phase 5). Real tools are listed as
-// "coming next" so nothing here pretends to be a working feature yet.
+// Honest placeholder content for the admin role (the customer area moved to
+// the real CustomerLayout in Phase 5 and the driver area to DriverLayout in
+// Phase 9). Real tools are listed as "coming next" so nothing here pretends
+// to be a working feature yet.
 const ROLE_CONTENT = {
-  driver: {
-    eyebrow: 'Driver dashboard',
-    label: 'Driver',
-    description:
-      'This is where approved rescue drivers will manage their availability and active jobs. Driver tools arrive in a later phase.',
-    nextTitle: 'Your rescue runs will be managed here',
-    nextIntro: 'These driver tools are planned for later phases and are not live yet:',
-    nextSteps: [
-      'Go available or offline and see nearby charging and roadside jobs',
-      'Accept a job and move it through each status step',
-      'Share live location and confirm the energy delivered at completion',
-    ],
-    placeholderNote:
-      'Driver onboarding and job tools are not built yet. Driver accounts are not open for public sign-up; this screen confirms that the driver role route is protected.',
-  },
   admin: {
     eyebrow: 'Admin dashboard',
     label: 'Admin',
@@ -55,9 +41,9 @@ function getInitials(name = '') {
     .join('')
 }
 
-// Shared placeholder dashboard used by the /driver and /admin routes.
+// Placeholder dashboard used by the /admin route.
 export default function RoleDashboardPlaceholder({ role }) {
-  const content = ROLE_CONTENT[role] || ROLE_CONTENT.driver
+  const content = ROLE_CONTENT[role] || ROLE_CONTENT.admin
   usePageTitle(`${content.label} dashboard`)
 
   const { user, logout } = useAuth()

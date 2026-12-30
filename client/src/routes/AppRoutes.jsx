@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import CustomerLayout from '../layouts/CustomerLayout.jsx'
+import DriverLayout from '../layouts/DriverLayout.jsx'
 import PublicLayout from '../layouts/PublicLayout.jsx'
 import useAuth from '../hooks/useAuth.js'
 import { roleHome } from '../utils/roles.js'
@@ -20,7 +21,11 @@ import CustomerProfile from '../pages/customer/Profile.jsx'
 import Reviews from '../pages/customer/Reviews.jsx'
 import Stations from '../pages/customer/Stations.jsx'
 import Vehicles from '../pages/customer/Vehicles.jsx'
+import DriverBookings from '../pages/driver/Bookings.jsx'
 import DriverDashboard from '../pages/driver/Dashboard.jsx'
+import DriverEarnings from '../pages/driver/Earnings.jsx'
+import DriverProfile from '../pages/driver/Profile.jsx'
+import DriverRequests from '../pages/driver/Requests.jsx'
 import About from '../pages/public/About.jsx'
 import Contact from '../pages/public/Contact.jsx'
 import Home from '../pages/public/Home.jsx'
@@ -84,10 +89,17 @@ export default function AppRoutes() {
         </Route>
       </Route>
 
-      {/* Driver dashboard placeholder (keeps the public navbar/footer for now) */}
+      {/* Driver area (DriverLayout shell; Booking Requests is a labelled placeholder) */}
       <Route element={<ProtectedRoute allowedRoles={['driver']} />}>
-        <Route element={<PublicLayout />}>
-          <Route path="driver/dashboard" element={<DriverDashboard />} />
+        <Route path="driver" element={<DriverLayout />}>
+          <Route index element={<Navigate to="/driver/dashboard" replace />} />
+          <Route path="dashboard" element={<DriverDashboard />} />
+          <Route path="bookings/requests" element={<DriverRequests />} />
+          <Route path="bookings" element={<DriverBookings />} />
+          <Route path="earnings" element={<DriverEarnings />} />
+          <Route path="profile" element={<DriverProfile />} />
+          {/* Unknown driver URLs fall back to the dashboard */}
+          <Route path="*" element={<Navigate to="/driver/dashboard" replace />} />
         </Route>
       </Route>
 
