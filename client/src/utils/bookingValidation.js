@@ -52,6 +52,23 @@ export function validateBookingForm(values) {
   return errors
 }
 
+// The payload for POST /api/bookings (confirm). Same fields as the estimate,
+// plus the map pin - the server requires a location and recalculates the
+// price itself, so no totals are ever sent from here.
+export function buildCreateBookingPayload(values, location) {
+  return {
+    vehicleId: values.vehicleId,
+    currentPercent: Number(values.currentPercent),
+    targetPercent: Number(values.targetPercent),
+    serviceType: values.serviceType || 'standard',
+    location: {
+      lat: location.lat,
+      lng: location.lng,
+      address: (values.address || '').trim(),
+    },
+  }
+}
+
 // The exact payload for POST /api/bookings/estimate.
 // distanceKm is 0 at estimate time: no van is assigned yet, so there is no
 // server-known travel distance to charge for (see docs/ARCHITECTURE.md 4.5).

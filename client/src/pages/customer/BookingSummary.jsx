@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Badge from '../../components/Badge.jsx'
 import Button from '../../components/Button.jsx'
+import FormAlert from '../../components/FormAlert.jsx'
 import PriceEstimationCard from '../../components/booking/PriceEstimationCard.jsx'
 import usePageTitle from '../../hooks/usePageTitle.js'
+import { createBookingRequest } from '../../services/booking.service.js'
+import { parseApiError } from '../../utils/apiError.js'
+import { buildCreateBookingPayload } from '../../utils/bookingValidation.js'
 import { VEHICLE_TYPE_OPTIONS } from '../../utils/vehicleData.js'
 
 const TYPE_LABELS = Object.fromEntries(VEHICLE_TYPE_OPTIONS.map((option) => [option.value, option.label]))
@@ -16,14 +21,16 @@ function SummaryRow({ label, value }) {
   )
 }
 
-// "/customer/bookings/new/summary" - review everything before booking.
-// Phase 7 is estimate-only: this page shows the server estimate and says
-// plainly that confirming a booking is not live yet. Arriving here without
-// an estimate (refresh / direct link) returns to the booking form.
+// "/customer/bookings/new/summary" - review everything, then confirm.
+// Confirming POSTs the booking details; the server recalculates the price
+// and saves a Pending booking. Arriving here without an estimate
+// (refresh / direct link) returns to the booking form.
 export default function CustomerBookingSummary() {
   usePageTitle('Booking Summary')
   const location = useLocation()
   const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+  const [confirmError, setConfirmError] = useState('')
 
   const booking = location.state?.booking
   const vehicle = location.state?.vehicle
@@ -31,6 +38,29 @@ export default function CustomerBookingSummary() {
 
   if (!booking || !vehicle || !estimate) {
     return <Navigate to="/customer/bookings/new" replace />
+  }
+
+  async function handleConfirm() {
+    if (confirming) return
+    setConfirmError('')
+
+    // A van needs somewhere to go: the map pin is required to book.
+    if (!booking.location) {
+      setConfirmError('Please set a location pin on the booking form first (click the map or use your current location).')
+      return
+    }
+
+    setConfirming(true)
+    try {
+      const created = await createBookingRequest(buildCreateBookingPayload(booking, booking.location))
+      navigate(`/customer/bookings/${created.id}`, {
+        state: { notice: 'Booking created successfully. It is Pending — we will update you here when a van is assigned.' },
+      })
+    } catch (error) {
+      setConfirmError(parseApiError(error, 'Could not confirm your booking. Please try again.').message)
+    } finally {
+      setConfirming(false)
+    }
   }
 
   const isEmergency = booking.serviceType === 'emergency'
@@ -45,13 +75,13 @@ export default function CustomerBookingSummary() {
         <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-ev-green">
           Mobile charging
           <Badge variant="amber" dot>
-            Estimate only
+            Review before confirming
           </Badge>
         </p>
         <h1 className="mt-1.5 font-display text-2xl font-bold text-ev-dark sm:text-3xl">Booking summary</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ev-muted">
-          Check your vehicle, charge levels, location and price before booking. In this phase the
-          summary is a review step only — <strong className="font-semibold text-ev-dark">no booking is saved yet</strong>.
+          Check your vehicle, charge levels, location and price, then confirm. The server recalculates
+          the price when you confirm — <strong className="font-semibold text-ev-dark">no payment is taken yet</strong>.
         </p>
       </header>
 
@@ -93,9 +123,9 @@ export default function CustomerBookingSummary() {
                 <SummaryRow label="Map pin" value={locationText} />
               </dl>
               {!booking.location && (
-                <p className="mt-2 text-xs leading-relaxed text-ev-muted">
-                  No pin was set — add one on the booking form so a van can be routed to you in the
-                  next phase.
+                <p className="mt-2 text-xs leading-relaxed text-amber-800">
+                  No pin was set — a location pin is required to confirm, so a van knows where to come.
+                  Go back and click the map or use your current location.
                 </p>
               )}
             </div>
@@ -113,20 +143,21 @@ export default function CustomerBookingSummary() {
               What happens next
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ev-muted">
-              Booking confirmation, van assignment and payment are not live yet. Keep this estimate
-              for reference — when booking opens, your price is recalculated on the server and
-              confirmed before any payment.
+              Confirming saves this as a <strong className="font-semibold text-ev-dark">Pending</strong> booking
+              at the server-calculated price. Van assignment and payment arrive in later phases; you can
+              cancel while it is Pending or Accepted from the booking page.
             </p>
+            <FormAlert>{confirmError}</FormAlert>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <Button variant="outline" onClick={() => navigate(backPath)}>
+              <Button variant="outline" onClick={() => navigate(backPath)} disabled={confirming}>
                 Back to the estimate form
               </Button>
-              <Button disabled aria-describedby="confirm-disabled-note">
-                Confirm booking
+              <Button onClick={handleConfirm} disabled={confirming}>
+                {confirming ? 'Confirming…' : 'Confirm booking'}
               </Button>
             </div>
-            <p id="confirm-disabled-note" className="mt-2 text-xs leading-relaxed text-ev-muted">
-              Disabled for now: bookings are not saved in Phase 7.
+            <p className="mt-2 text-xs leading-relaxed text-ev-muted">
+              No payment is taken yet — payment arrives in a later phase.
             </p>
           </section>
         </div>

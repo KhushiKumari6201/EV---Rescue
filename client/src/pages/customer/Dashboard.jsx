@@ -7,12 +7,15 @@ import Icon from '../../components/Icon.jsx'
 import StatCard from '../../components/customer/StatCard.jsx'
 import useAuth from '../../hooks/useAuth.js'
 import usePageTitle from '../../hooks/usePageTitle.js'
+import { fetchMyBookingsRequest } from '../../services/booking.service.js'
 import { fetchVehiclesRequest } from '../../services/vehicle.service.js'
 import { formatDate } from '../../utils/formatDate.js'
 import { ROLE_LABELS } from '../../utils/roles.js'
 
-// Most stat cards still show "—" until bookings and payments exist. The
-// "Saved vehicles" card is the exception: it shows the real account count.
+// Stat cards show real counts where the data exists (vehicles + bookings
+// since Phase 8). "Total spent" stays "—" until payments exist - no invented
+// numbers. Hints for the live cards are replaced in the component below.
+const ACTIVE_BOOKING_STATUSES = ['Pending', 'Accepted', 'On The Way', 'Arrived', 'Charging']
 const STAT_CARDS = [
   {
     label: 'Active bookings',
@@ -46,8 +49,8 @@ const QUICK_ACTIONS = [
     to: '/customer/bookings/new',
     icon: 'bolt',
     featured: true,
-    // Phase 7: the estimate form is live, but bookings are not saved yet.
-    note: 'Estimate only — booking confirmation arrives in the next phase',
+    // Phase 8: booking saving is live (payment still arrives later).
+    live: true,
   },
   {
     label: 'Request roadside help',
@@ -75,15 +78,17 @@ const WORKING_TODAY = [
   'Sign in securely and stay signed in with a JWT session',
   'Update your name, phone number and password in My Profile',
   'Save, edit and delete your vehicles in My Vehicles',
-  'Estimate a mobile-charging price before you book (booking saving arrives next phase)',
+  'Book mobile charging, then track, cancel or review it in My Bookings',
   'Open any tool in the sidebar — unfinished pages say so clearly',
 ]
 
 export default function CustomerDashboard() {
   usePageTitle('Dashboard overview')
   const { user } = useAuth()
-  // Real count of saved vehicles; stays null ("—") until the API answers.
+  // Real counts from the API; they stay null ("—") until the API answers.
   const [vehicleCount, setVehicleCount] = useState(null)
+  const [activeBookingCount, setActiveBookingCount] = useState(null)
+  const [completedBookingCount, setCompletedBookingCount] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -93,6 +98,22 @@ export default function CustomerDashboard() {
       })
       .catch(() => {
         // Keep showing "—" if the count cannot be loaded.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchMyBookingsRequest()
+      .then((list) => {
+        if (cancelled) return
+        setActiveBookingCount(list.filter((booking) => ACTIVE_BOOKING_STATUSES.includes(booking.status)).length)
+        setCompletedBookingCount(list.filter((booking) => booking.status === 'Completed').length)
+      })
+      .catch(() => {
+        // Keep showing "—" if the counts cannot be loaded.
       })
     return () => {
       cancelled = true
@@ -132,29 +153,65 @@ export default function CustomerDashboard() {
             At a glance
           </h2>
           <p className="text-xs text-ev-muted">
-            Saved-vehicle count is live. Other numbers appear once bookings and payments are built.
+            Vehicle and booking counts are live. Spent totals appear once payments are built.
           </p>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {STAT_CARDS.map((card) =>
-            card.label === 'Saved vehicles' ? (
-              <StatCard
-                key={card.label}
-                {...card}
-                value={vehicleCount === null ? '—' : String(vehicleCount)}
-                badge={vehicleCount === null ? 'No data yet' : 'Live'}
-                hint={
-                  vehicleCount === null
-                    ? 'Your saved EVs will be counted here once the garage is live.'
-                    : vehicleCount === 0
-                      ? 'No vehicles saved yet. Add your first EV in My Vehicles.'
-                      : 'Saved in your garage. Your default vehicle is picked first when booking.'
-                }
-              />
-            ) : (
-              <StatCard key={card.label} {...card} />
-            ),
-          )}
+          {STAT_CARDS.map((card) => {
+            // Live overrides: real counts replace the "—" defaults once loaded.
+            if (card.label === 'Saved vehicles') {
+              return (
+                <StatCard
+                  key={card.label}
+                  {...card}
+                  value={vehicleCount === null ? '—' : String(vehicleCount)}
+                  badge={vehicleCount === null ? 'No data yet' : 'Live'}
+                  hint={
+                    vehicleCount === null
+                      ? 'Your saved EVs will be counted here once the garage is live.'
+                      : vehicleCount === 0
+                        ? 'No vehicles saved yet. Add your first EV in My Vehicles.'
+                        : 'Saved in your garage. Your default vehicle is picked first when booking.'
+                  }
+                />
+              )
+            }
+            if (card.label === 'Active bookings') {
+              return (
+                <StatCard
+                  key={card.label}
+                  {...card}
+                  value={activeBookingCount === null ? '—' : String(activeBookingCount)}
+                  badge={activeBookingCount === null ? 'No data yet' : 'Live'}
+                  hint={
+                    activeBookingCount === null
+                      ? card.hint
+                      : activeBookingCount === 0
+                        ? 'No active bookings. Book charging when you need a top-up.'
+                        : 'Pending or in-progress bookings you can track in My Bookings.'
+                  }
+                />
+              )
+            }
+            if (card.label === 'Completed rescues') {
+              return (
+                <StatCard
+                  key={card.label}
+                  {...card}
+                  value={completedBookingCount === null ? '—' : String(completedBookingCount)}
+                  badge={completedBookingCount === null ? 'No data yet' : 'Live'}
+                  hint={
+                    completedBookingCount === null
+                      ? card.hint
+                      : completedBookingCount === 0
+                        ? 'No completed bookings yet.'
+                        : 'Finished charging bookings. Thanks for riding with us.'
+                  }
+                />
+              )
+            }
+            return <StatCard key={card.label} {...card} />
+          })}
         </div>
       </section>
 
@@ -277,9 +334,9 @@ export default function CustomerDashboard() {
           <p className="mt-5 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
             <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <strong className="font-semibold">Not live yet:</strong> saving bookings (you can
-              estimate a price today), charging stations, roadside requests, notifications and
-              payments. Unfinished pages are clearly labelled as placeholders.
+              <strong className="font-semibold">Not live yet:</strong> van assignment and live
+              tracking, charging stations, roadside requests, notifications page and payments.
+              Unfinished pages are clearly labelled as placeholders.
             </span>
           </p>
         </section>

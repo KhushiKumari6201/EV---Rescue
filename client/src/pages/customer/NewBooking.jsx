@@ -22,8 +22,8 @@ const PRICE_FIELDS = ['vehicleId', 'currentPercent', 'targetPercent', 'serviceTy
 
 // "/customer/bookings/new" (standard) and "/customer/bookings/emergency/new"
 // (emergencyPreset): pick a vehicle, say current/target charge, drop a pin,
-// then ask the SERVER for a price. Phase 7 only estimates - no booking is
-// saved yet, which the page says plainly before and after estimating.
+// then ask the SERVER for a price and review the summary before confirming.
+// Confirming (on the summary page) saves a Pending booking; payment is later.
 export default function CustomerNewBooking({ emergencyPreset = false }) {
   usePageTitle(emergencyPreset ? 'Emergency Charging' : 'Book Charging')
   const navigate = useNavigate()
@@ -157,8 +157,8 @@ export default function CustomerNewBooking({ emergencyPreset = false }) {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ev-muted">
           Tell us about your EV and where it is parked, and we will calculate your price on the
-          server. <strong className="font-semibold text-ev-dark">Estimates only for now:</strong> booking
-          confirmation and payment arrive in the next phase, so nothing is booked or charged here yet.
+          server. Review the summary to confirm your booking —{' '}
+          <strong className="font-semibold text-ev-dark">payment is not taken yet</strong> and arrives in a later phase.
         </p>
       </header>
 
@@ -267,9 +267,9 @@ export default function CustomerNewBooking({ emergencyPreset = false }) {
             <div>
               <h3 className="mb-2 font-display text-base font-bold text-ev-dark">Your location</h3>
               <p className="mb-3 text-xs leading-relaxed text-ev-muted">
-                Click the map, drag the pin, or use your current location. A pin is saved with the
-                summary for the next phase — the estimate itself does not depend on it yet, because
-                travel is charged once a van is assigned.
+                Click the map, drag the pin, or use your current location. A pin is required to
+                confirm a booking (the estimate itself does not depend on it yet, because travel is
+                charged once a van is assigned).
               </p>
               <LocationPicker position={location} onChange={handleLocationChange} />
             </div>
@@ -292,7 +292,7 @@ export default function CustomerNewBooking({ emergencyPreset = false }) {
                   Review booking summary
                 </Button>
                 <p className="mt-2 text-xs leading-relaxed text-ev-muted">
-                  Reviewing the summary does not book anything yet in Phase 7.
+                  You confirm (and save) the booking on the summary page.
                 </p>
               </div>
             </>

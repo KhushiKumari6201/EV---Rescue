@@ -14,6 +14,7 @@ export const CUSTOMER_NAV_GROUPS = [
       { label: 'My Bookings', to: '/customer/bookings', icon: 'calendar', end: true },
       { label: 'Roadside Help', to: '/customer/assistance/new', icon: 'siren' },
       { label: 'My Requests', to: '/customer/assistance', icon: 'wrench', end: true },
+      { label: 'Reviews', to: '/customer/reviews', icon: 'star', end: true },
     ],
   },
   {
@@ -27,6 +28,7 @@ export const CUSTOMER_NAV_GROUPS = [
     label: 'Account',
     items: [
       { label: 'Notifications', to: '/customer/notifications', icon: 'bell', end: true },
+      { label: 'Help & Support', to: '/customer/help', icon: 'headset', end: true },
       { label: 'My Profile', to: '/customer/profile', icon: 'user', end: true },
     ],
   },

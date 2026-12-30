@@ -1,6 +1,6 @@
 # EV Rescue — System Architecture
 
-> **Status:** Living architecture document, kept in sync with the code. Phases 1–7 are implemented (public website, authentication, customer dashboard shell with profile + password + vehicles, and the Phase 7 charging **estimate** flow with server-side pricing — bookings are not saved yet). Features planned for later phases are marked "planned"/"later" below.
+> **Status:** Living architecture document, kept in sync with the code. Phases 1–8 are implemented (public website, authentication, customer dashboard shell with profile + password + vehicles, charging estimate flow with server-side pricing, and Phase 8 booking **persistence** with reviews, notifications and complaints — driver assignment/status advancement and payments arrive in later phases). Features planned for later phases are marked "planned"/"later" below.
 > This file is the single source of truth for how EV Rescue is built.
 > If implementation needs to differ, update this document first.
 
@@ -153,15 +153,16 @@ flowchart LR
 | Public site (Phase 3 — Done) | `pages/public/{Home,About,Services,HowItWorks,Pricing,Contact,NotFound}.jsx`, `components/home/*`, `components/{ContactForm,ServiceDetails,PricingCards}.jsx`, `utils/siteData.js` | Brand landing page with tagline, services, pricing, FAQ, contact section and inner pages; CTAs lead to the real Signup/Login pages |
 | Auth & session (Phase 4 — Done, extended in Phase 5) | `pages/auth/{Login,Signup}.jsx`, `components/{AuthShell,FormAlert,FormSuccess,PageLoader}.jsx`, `context/AuthContext.jsx` + `authContext.js`, `hooks/useAuth.js`, `services/{http,auth.service,user.service}.js`, `utils/{authStorage,roles,apiError,authValidation}.js` | Real login + customer sign-up forms with browser validation and server field errors; token/user in `localStorage`; saved session verified with `GET /api/auth/me` on load; JWT attached by Axios; auto-logout on `401`; redirect to the role dashboard after login/sign-up; `updateUser()` refreshes the cached user after a profile edit; browser validation helpers for profile + change-password forms |
 | Routing & guards (Phase 4 — Done, extended in Phase 5) | `routes/AppRoutes.jsx`, `routes/ProtectedRoute.jsx`, `layouts/PublicLayout.jsx`, `layouts/CustomerLayout.jsx` | Public routes, `/login`, `/signup`, `/dashboard` redirect, guarded role areas using `<ProtectedRoute allowedRoles={[...]} />`; wrong-role visits go to the user's own dashboard; all customer pages live under `/customer` inside `CustomerLayout`; driver/admin placeholders stay in `PublicLayout` |
-| Customer dashboard shell (Phase 5 — Done) | `layouts/CustomerLayout.jsx`, `utils/customerNav.js`, `components/customer/{StatCard,CustomerComingSoon}.jsx`, `pages/customer/{Dashboard,Profile,NewBooking,Bookings,NewAssistance,AssistanceList,Vehicles,Stations,Notifications}.jsx` | Fixed dark sidebar on desktop (`lg+`) + off-canvas drawer on tablet/mobile (backdrop, Escape, route change and browser Back close it; `inert` while closed; scroll lock) + sticky topbar with page label, user name/role and **Log out**. Dashboard overview: greeting, stat cards showing `—` / "No data yet" (except Saved vehicles, which shows the real garage count since Phase 6), quick actions, real account card. My Profile: edit name + phone, change password. The remaining menu pages are clearly labelled "Coming soon" placeholders so every sidebar link works (My Vehicles became real in Phase 6; Book/Emergency Charging estimate flow in Phase 7) |
+| Customer dashboard shell (Phase 5 — Done) | `layouts/CustomerLayout.jsx`, `utils/customerNav.js`, `components/customer/{StatCard,CustomerComingSoon}.jsx`, `pages/customer/{Dashboard,Profile,NewBooking,Bookings,NewAssistance,AssistanceList,Vehicles,Stations,Notifications}.jsx` | Fixed dark sidebar on desktop (`lg+`) + off-canvas drawer on tablet/mobile (backdrop, Escape, route change and browser Back close it; `inert` while closed; scroll lock) + sticky topbar with page label, user name/role and **Log out**. Dashboard overview: greeting, stat cards showing `—` / "No data yet" (except Saved vehicles / Active bookings / Completed rescues, which show real counts), quick actions, real account card. My Profile: edit name + phone, change password. The remaining menu pages are clearly labelled "Coming soon" placeholders so every sidebar link works (My Vehicles Phase 6; Book/Emergency Charging + confirm Phase 7–8; Reviews + Help & Support Phase 8) |
 | Role dashboards — driver & admin (Phase 4 — placeholders) | `components/RoleDashboardPlaceholder.jsx`, `pages/driver/Dashboard.jsx`, `pages/admin/Dashboard.jsx` | Clearly labeled "Placeholder dashboard" at `/driver/dashboard` and `/admin/dashboard` showing only real account details (`/api/auth/me`) and a "what's coming next" list. No fake metrics or tools |
 | Customer: vehicles (Phase 6 — Done) | `pages/customer/Vehicles.jsx`, `components/customer/VehicleFormModal.jsx`, `services/vehicle.service.js`, `utils/{vehicleData,vehicleValidation}.js` | Real garage at `/customer/vehicles`: card list with empty/loading/error states, Add/Edit modal form with a popular-Indian-EV quick-fill dropdown (brand/model/type/battery/connector are pre-filled but stay editable), delete-confirmation modal, set-default action. Dashboard "Saved vehicles" stat shows the real count |
 | Customer: stations (Phase 6 — planned) | `pages/customer/Stations.jsx` (labelled placeholder today), `components/map/StationsMap.jsx` | Map of **sample** charging stations (clearly labeled), filter by connector |
-| Customer: booking estimate (Phase 7 — Done, estimate only) | `pages/customer/NewBooking.jsx`, `EmergencyBooking.jsx`, `BookingSummary.jsx`, `Bookings.jsx` (labelled placeholder — nothing is saved yet), `components/map/LocationPicker.jsx`, `components/booking/PriceEstimationCard.jsx`, `services/booking.service.js`, `utils/{bookingValidation,formatCurrency}.js` | Book Charging (`/customer/bookings/new`) + Emergency Charging (`/customer/bookings/emergency/new`, same form locked to Emergency): pick a saved vehicle, current/target %, Standard/Emergency, manual address and a Leaflet pin (click/drag or "Use my current location" geolocation with honest errors). The server returns the price breakdown; the Booking Summary page reviews it with **Confirm booking disabled** — saving bookings, tracking and cancel arrive in Phase 9 |
+| Customer: bookings (Phases 7–8 — Done) | `pages/customer/NewBooking.jsx`, `EmergencyBooking.jsx`, `BookingSummary.jsx`, `Bookings.jsx` (real history + status filter), `BookingDetails.jsx`, `components/map/LocationPicker.jsx`, `components/booking/{PriceEstimationCard,StatusBadge}.jsx`, `services/booking.service.js`, `utils/{bookingValidation,formatCurrency,formatDate}.js` | Book/Emergency Charging estimate → Booking Summary **Confirm booking** saves a `Pending` booking (server repriced, pin required, no payment yet) → My Bookings history with status filter → Booking Detail with stored breakdown, status timeline, cancel (Pending/Accepted) and review-after-completion. Driver assignment, status advancement, live tracking and payments arrive in later phases |
+| Customer: reviews + help (Phase 8 — Done) | `pages/customer/Reviews.jsx`, `Help.jsx`, `components/review/RatingInput.jsx`, `services/{review,complaint,notification}.service.js`, `utils/{reviewValidation,complaintValidation}.js` | Reviews page: rate each Completed booking once (star picker + comment) and list your reviews. Help & Support: complaint form (topic, optional related booking, message) saved via `POST /api/complaints`, with contact details labelled as sample demo data. Notifications are API-listable (`GET /api/notifications`); the bell/page UI is a later phase |
 | Customer: assistance (later phase) | `NewAssistance.jsx`, `AssistanceList.jsx` (labelled placeholders today), `AssistanceDetails.jsx`, `components/assistance/*`, `services/assistance.service.js` | Create roadside assistance requests and track them |
 | Customer: payments | `components/payment/PaymentSummary.jsx`, `PayNowButton.jsx`, `services/payment.service.js` | Pay a completed service via Razorpay Checkout (TEST mode), show paid status |
 | Customer: reviews | `components/review/StarRating.jsx`, `ReviewForm.jsx`, `ReviewList.jsx`, `services/review.service.js` | Rate the driver once per completed booking |
-| Notifications (later phase) | `pages/customer/Notifications.jsx` (labelled placeholder today), `components/layout/NotificationBell.jsx`, `NotificationList.jsx`, `services/notification.service.js`, `context/SocketContext.jsx` | Persisted list + live toast/badge via `notification:new` |
+| Notifications (Phase 8 API — Done; UI later) | `pages/customer/Notifications.jsx` (labelled placeholder today), `services/notification.service.js` (list request ready), `components/layout/NotificationBell.jsx`, `NotificationList.jsx`, `context/SocketContext.jsx` (later) | `GET /api/notifications` already returns the customer's persisted notifications; the bell/list page + live toast/badge via `notification:new` arrive in a later phase |
 | Driver tools (later phases) | `pages/driver/AvailableJobs.jsx`, `ActiveJob.jsx`, `JobHistory.jsx`, `Profile.jsx`, `services/driver.service.js` | Toggle availability, see pending jobs, accept, advance status, share live location, enter delivered kWh (today `/driver/dashboard` is a placeholder) |
 | Admin tools (later phases) | `pages/admin/Users.jsx`, `Drivers.jsx`, `Vans.jsx`, `Bookings.jsx`, `Assistance.jsx`, `Pricing.jsx`, `Reviews.jsx`, `services/admin.service.js` | Manage users, approve drivers, manage vans + assignments, monitor all jobs, manage pricing, moderate reviews (today `/admin/dashboard` is a placeholder) |
 | Maps | `components/map/MapView.jsx`, `LocationPicker.jsx`, `LiveTrackingMap.jsx`, `StationsMap.jsx` | Leaflet + OpenStreetMap tiles; pin picking, "use my location", live van marker |
@@ -182,14 +183,15 @@ flowchart LR
 | Vehicles (Phase 6 — Done) | `vehicle.routes.js` | `vehicle.controller.js` | Vehicle | Customer-only CRUD on own vehicles (`protect` + `authorize('customer')`, every query scoped to `owner = req.user._id`), default vehicle (first vehicle auto-default; deleting the default promotes the newest remaining), soft delete, globally unique plate among active vehicles (`utils/plateNumber.js`, `utils/publicVehicle.js`) |
 | Stations (sample) | `station.routes.js` | `station.controller.js` | — (`utils/sampleStations.js`) | Read-only sample station list with distance filter; response flags `simulated: true` |
 | Pricing (Phase 7 — Done) | `pricing.routes.js` | `pricing.controller.js` | Pricing | `GET /api/pricing/active` for any logged-in role; seed default via `npm run seed:pricing` (`utils/seedPricing.js`). Admin create/update/activate price lists is planned for a later phase |
-| Bookings (Phase 7 — estimate only) | `booking.routes.js` | `booking.controller.js` | Vehicle, Pricing (no Booking yet) | `POST /api/bookings/estimate` only: server-calculated breakdown, saves nothing (`saved: false`). Create/listing/accept/assign/status/cancel arrive in Phase 9 with the `Booking` model |
+| Bookings (Phases 7–8 — Done) | `booking.routes.js` | `booking.controller.js` | Booking, Vehicle, Pricing, Review, Notification | Estimate (saves nothing) + create (`Pending`, server-repriced snapshot), `GET /my` with status filter, `GET /:id` (owner/assigned driver/admin), cancel while Pending/Accepted. Accept/assign/status advancement arrives in Phase 10 |
+| Reviews (Phase 8 — Done) | `review.routes.js` | `review.controller.js` | Review, Booking, Vehicle, Notification | Create (own Completed booking only, once per booking), `GET /my` with booking summaries. Admin hide/unhide planned |
+| Notifications (Phase 8 — Done, API only) | `notification.routes.js` | `notification.controller.js` | Notification | `GET /` own list newest first + `unreadCount`, `?unread=true`. Created via best-effort `utils/notify.js`; Socket.IO push + mark-read UI later |
+| Complaints (Phase 8 — Done) | `complaint.routes.js` | `complaint.controller.js` | Complaint, Booking, Notification | `POST /` from Help & Support (own booking optional), admins notified. Admin triage planned |
 | Payments | `payment.routes.js` | `payment.controller.js` | Payment, Booking, AssistanceRequest | Create Razorpay order, verify signature, list/view, admin refund |
 | Drivers | `driver.routes.js` | `driver.controller.js` | Driver, ServiceVan, Notification | Own profile, availability toggle, admin list and verification |
 | Service vans | `van.routes.js` | `van.controller.js` | ServiceVan, Driver, Booking, AssistanceRequest | Admin CRUD, assign/unassign driver, status changes, own van for driver |
 | Assistance | `assistance.routes.js` | `assistance.controller.js` | AssistanceRequest, Vehicle, Pricing, Driver, ServiceVan, Notification | Estimate, create, accept/assign, status flow, cancel |
-| Reviews | `review.routes.js` | `review.controller.js` | Review, Booking, Driver | Create review for completed booking, lists, admin hide/unhide |
-| Notifications | `notification.routes.js` | `notification.controller.js` | Notification | List own, mark read, delete own |
-| Admin | `admin.routes.js` | `admin.controller.js` | all | Dashboard aggregate numbers, recent activity |
+| Admin | `admin.routes.js` | `admin.controller.js` | all | Dashboard aggregate numbers, recent activity (planned) |
 | Realtime | `sockets/index.js`, `booking.socket.js`, `assistance.socket.js` | — | Booking, AssistanceRequest, Driver, ServiceVan | JWT handshake, rooms, driver location relay, subscription checks |
 | Shared (Phase 4 base, extended in Phase 5) | — | — | — | Middleware: `protect` (`auth.middleware.js`), `authorize(...roles)` (`role.middleware.js`), `rateLimit.middleware.js`, `validate.middleware.js`, `error.middleware.js` (`notFound` + central `errorHandler`). Utils: `ApiError.js`, `asyncHandler.js`, `generateToken.js`, `phone.js`, `plateNumber.js`, `publicUser.js` (explicit public-field serializer — no `passwordHash` ever leaves the API), `publicVehicle.js`, `publicPricing.js`, `priceCalculator.js` (Phase 7 server-side charging price calculator), `constants.js`, `seedAdmin.js`, `seedPricing.js`. Haversine, status transition map, reference generator, Razorpay signature check, notify helper and socket helpers arrive with their modules |
 
@@ -465,7 +467,7 @@ gstAmount   = round2(subtotal × gstPercent / 100)
 totalAmount = round2(subtotal + gstAmount)
 ```
 
-- `PriceBreakdown` stored on the document (Phase 9): `{ baseFee, energyFee, issueFee, distanceFee, emergencySurcharge, subtotal, gstPercent, gstAmount, totalAmount, currency }` (`issueFee` is `0` for charging, `energyFee` is `0` for roadside). Phase 7 returns the equivalent estimate breakdown without storing it.
+- `priceBreakdown` stored on the booking at creation (Phase 8): `{ requiredKwh, baseFee, perKwhRate, chargingCost, distanceKm, chargeableKm, freeKm, perKmRate, distanceFee, emergencySurcharge, subtotal, gstPercent, gstAmount, totalAmount, currency }`, plus denormalised `totalAmount`. The Phase 7 estimate returns the equivalent breakdown without storing it. Planned roadside snapshots add `issueFee` (`0` for charging).
 - Money is stored as **INR rupees** rounded to 2 decimals (`round2`). Conversion to paise happens only when calling Razorpay (`× 100`).
 - `estimatedPrice` is set at creation (no distance), refreshed at acceptance (distance known), and shown to the user as an **estimate**. `finalPrice` is fixed at completion and is the only amount used for payment.
 - `distanceKm` is the **straight-line (Haversine)** distance from the van's last known location at acceptance to the customer's pin — not road distance. There is no ETA calculation.
@@ -491,7 +493,7 @@ totalAmount = round2(subtotal + gstAmount)
 
 ## 5. MongoDB Models and Relationships
 
-The full design uses ten collections: `users`, `vehicles`, `drivers`, `servicevans`, `pricings`, `bookings`, `assistancerequests`, `payments`, `reviews`, `notifications`. Model files live in `server/src/models/` and are named in PascalCase (`User.js`, `Vehicle.js`, `Driver.js`, `ServiceVan.js`, `Pricing.js`, `Booking.js`, `AssistanceRequest.js`, `Payment.js`, `Review.js`, `Notification.js`). **After Phase 7 `users`, `vehicles` and `pricings` are implemented**; the other seven models are added in the phases that use them. The ER diagram and model details below describe the complete target schema, with current differences noted under `User`, `Vehicle` and `Pricing`.
+The full design uses ten collections: `users`, `vehicles`, `drivers`, `servicevans`, `pricings`, `bookings`, `assistancerequests`, `payments`, `reviews`, `notifications`. Model files live in `server/src/models/` and are named in PascalCase (`User.js`, `Vehicle.js`, `Driver.js`, `ServiceVan.js`, `Pricing.js`, `Booking.js`, `AssistanceRequest.js`, `Payment.js`, `Review.js`, `Notification.js`). **After Phase 8 `users`, `vehicles`, `pricings`, `bookings`, `reviews`, `notifications` and `complaints` are implemented**; the remaining full-design models (`drivers`, `servicevans`, `assistancerequests`, `payments`) are added in the phases that use them. The ER diagram and model details below describe the complete target schema, with current differences noted under `User`, `Vehicle`, `Pricing` and `Booking`.
 
 ### 5.1 Conventions
 
@@ -810,29 +812,27 @@ Seed default (`npm run seed:pricing`, idempotent): `"Standard charging"`, `charg
 
 Rules: editing a list only affects **future** calculations; existing bookings keep their snapshots. A list that has been used can be deactivated but not deleted (no delete endpoint). Estimates are refused with a clear `400 PRICING_NOT_CONFIGURED` if no active list exists for that service type (dev fix: `npm run seed:pricing`).
 
-#### Booking (`bookings`)
+**Implemented in Phase 8** (`server/src/models/Booking.js`). Differences from the full target schema below: location is plain `{lat,lng,address}` (not GeoJSON yet), `driver` refs `User` (no `Driver` profile yet), the snapshot is `priceBreakdown` + `totalAmount`, and there is no `bookingNumber`/`serviceVan`/`finalPrice`/`payment` yet — those arrive with the driver/payment phases.
 
 | Field | Type | Required | Validation / notes |
 |---|---|---|---|
-| `bookingNumber` | String | Yes | unique; generated `BK-YYYYMMDD-XXXX` |
 | `customer` | ObjectId ref User | Yes | index; from `req.user._id` |
 | `vehicle` | ObjectId ref Vehicle | Yes | must be owned by `customer` and `isActive` at creation |
-| `driver` | ObjectId ref Driver | No | `null` until accepted/assigned; index with `status` |
-| `serviceVan` | ObjectId ref ServiceVan | No | `null` until accepted/assigned |
-| `status` | String enum | Yes | `Pending` (default), `Accepted`, `On The Way`, `Arrived`, `Charging`, `Completed`, `Cancelled`; indexed with `createdAt` |
-| `location` | GeoJSON Point | Yes | `{ type: 'Point', coordinates: [lng, lat] }`; 2dsphere; lat −90..90, lng −180..180 |
-| `address` | String | Yes | trim, 5–250 chars |
-| `connectorType` | String enum | Yes | one of the four connector types; van must support it at acceptance |
-| `requestedKwh` | Number | Yes | 1–200; customer's estimate, used only for `estimatedPrice` |
-| `deliveredKwh` | Number | Conditional | required and 0.1–200 when reaching `Completed`; default `0` |
-| `distanceKm` | Number | Yes | default `0`; set at acceptance by Haversine; min 0 |
-| `pricing` | ObjectId ref Pricing | Yes | active `charging` list at creation; used for all recalculation |
-| `estimatedPrice` | PriceBreakdown | Yes | set at creation and refreshed at acceptance |
-| `finalPrice` | PriceBreakdown | Conditional | required when `status === 'Completed'`; fixed afterwards |
+| `driver` | ObjectId ref User | No | `null` until accepted/assigned in the driver phase |
+| `serviceType` | String enum | Yes | `standard` (default), `emergency` — booking urgency, distinct from `Pricing.serviceType` |
+| `currentBattery` / `targetBattery` | Number | Yes | each 0–100; target > current enforced by route validation |
+| `requiredKwh` | Number | Yes | server-calculated `(target − current)% × batteryCapacityKwh` |
+| `connectorType` | String enum | Yes | snapshot of the vehicle's connector at creation |
+| `location` | Object | Yes | `{ lat (−90..90, required), lng (−180..180, required), address (trim, ≤200, optional) }` |
+| `priceBreakdown` | PriceBreakdown snapshot | Yes | server-calculated at creation with `distanceKm: 0`; never taken from the client |
+| `totalAmount` | Number | Yes | denormalised `priceBreakdown.totalAmount` |
+| `pricing` | ObjectId ref Pricing | Yes | active `charging` list at creation |
+| `status` | String enum | Yes | `Pending` (default), `Accepted`, `On The Way`, `Arrived`, `Charging`, `Completed`, `Cancelled`; indexed |
+| `statusHistory` | [StatusHistory] | Yes | starts with the `Pending` entry (`changedAt` + `changedBy`); append-only |
+| `cancellation` | Cancellation | Conditional | set when `status === 'Cancelled'` (`cancelledBy, reason ≤200, cancelledAt`) |
+| `deliveredKwh` | Number | No | default `null`; 0.1–200 when a later phase completes the booking |
 | `paymentStatus` | String enum | Yes | `unpaid` (default), `paid`, `refunded` |
-| `payment` | ObjectId ref Payment | No | set when the first Razorpay order is created |
-| `statusHistory` | [StatusHistory] | Yes | starts with the `Pending` entry; append-only |
-| `cancellation` | Cancellation | Conditional | required when `status === 'Cancelled'` |
+| `bookingNumber`, `serviceVan`, `distanceKm`, `finalPrice`, `payment` | — | Later | full-design fields arriving with driver assignment (distance refresh) and payments |
 
 #### AssistanceRequest (`assistancerequests`)
 
@@ -880,13 +880,13 @@ Rules: schema-level validator requires **exactly one** of `booking` / `assistanc
 | Field | Type | Required | Validation / notes |
 |---|---|---|---|
 | `booking` | ObjectId ref Booking | Yes | unique (one review per booking) |
-| `customer` | ObjectId ref User | Yes | must be `booking.customer` |
-| `driver` | ObjectId ref Driver | Yes | copied from `booking.driver`; indexed |
+| `customer` | ObjectId ref User | Yes | must be `booking.customer` (enforced in the controller; others get `404`) |
+| `driver` | ObjectId ref User | No | Phase 8: snapshot of `booking.driver` (a User ref), `null` until driver assignment exists; indexed |
 | `rating` | Number | Yes | integer 1–5 |
-| `comment` | String | No | max 500 chars; trimmed; empty string stored as `undefined` |
-| `isHidden` | Boolean | Yes | default `false`; hidden reviews are excluded from public lists and rating aggregates |
+| `comment` | String | No | max 500 chars; trimmed; default `''` |
+| `isHidden` | Boolean | Yes | default `false`; hidden reviews are excluded from public lists and rating aggregates (admin moderation later) |
 
-Rules: creation allowed only when `booking.status === 'Completed'` and the reviewer is the booking's customer. Driver `ratingAvg` / `ratingCount` are recalculated with an aggregation over `{ driver, isHidden: false }` after create and after visibility changes.
+Rules: creation allowed only when `booking.status === 'Completed'` and the reviewer is the booking's customer (`400 BOOKING_NOT_COMPLETED` for the owner before completion; duplicate → `409`). Driver `ratingAvg` / `ratingCount` aggregation arrives with driver profiles (Phase 10).
 
 #### Notification (`notifications`)
 
@@ -901,7 +901,19 @@ Rules: creation allowed only when `booking.status === 'Completed'` and the revie
 | `isRead` | Boolean | Yes | default `false` |
 | `readAt` | Date | No | set when marked read |
 
-Created through `utils/notify.js` (`createNotification({ recipient, type, title, message, data, link })`), which saves the document and emits `notification:new` to `user:<recipientId>`.
+Created through `utils/notify.js` (`createNotification({ recipient, type, title, message, data, link })`, best-effort — failures are logged, never fail the main request; `notifyAdmins` fans out to active admins). Phase 8 saves documents only; the `notification:new` Socket.IO emit to `user:<recipientId>` arrives with the realtime phase. `GET /api/notifications` lists the recipient's own notifications.
+
+#### Complaint (`complaints`, Phase 8)
+
+| Field | Type | Required | Validation / notes |
+|---|---|---|---|
+| `user` | ObjectId ref User | Yes | index; from `req.user._id` |
+| `booking` | ObjectId ref Booking | No | must belong to `user` when sent (else `404`); default `null` |
+| `category` | String enum | Yes | `booking`, `pricing`, `vehicle`, `account`, `payment`, `other` |
+| `message` | String | Yes | trim, 10–1000 chars |
+| `status` | String enum | Yes | `open` (default), `in_progress`, `resolved`, `closed`; triaged in the admin phase |
+
+Created by customers via `POST /api/complaints` (Help & Support page); all active admins are notified in-app.
 
 ### 5.5 Index Summary
 
@@ -912,7 +924,10 @@ Created through `utils/notify.js` (`createNotification({ recipient, type, title,
 | `servicevans` | `vanCode` unique, `registrationNumber` unique, `assignedDriver` unique sparse, `currentLocation` 2dsphere | uniqueness, one van per driver, geo |
 | `vehicles` | `owner + isActive`, `plateNumber` unique (partial: active only) | own-vehicle listing, plate uniqueness without blocking reuse after soft delete |
 | `pricings` | `serviceType + isActive` | fetch active price list quickly |
-| `bookings` | `bookingNumber` unique, `status + createdAt`, `customer + createdAt`, `driver + status`, `location` 2dsphere | pool/listing/ownership queries, geo |
+| `bookings` | `customer + status + createdAt`, `status + createdAt` | history lists/filters, future pool queries (`bookingNumber` unique + GeoJSON 2dsphere arrive with driver assignment) |
+| `reviews` | `booking` unique, `customer`, `driver` | one review per booking, my-reviews list |
+| `notifications` | `recipient + createdAt` | own-notification listing |
+| `complaints` | `user`, `status` | submitter history, admin triage |
 | `assistancerequests` | `requestNumber` unique, `status + createdAt`, `customer + createdAt`, `driver + status`, `location` 2dsphere | same as bookings |
 | `payments` | `razorpayOrderId` unique, `booking` unique sparse, `assistanceRequest` unique sparse, `customer + createdAt`, `status` | one payment per job, lookups |
 | `reviews` | `booking` unique, `driver + isHidden` | one review per booking, rating aggregation |
@@ -987,19 +1002,20 @@ Data source: `server/src/utils/sampleStations.js` — a small hardcoded list, cl
 | PUT | `/api/pricing/:id` | Admin | Update rates. Only affects future calculations; existing jobs keep stored price snapshots. *Planned.* |
 | PATCH | `/api/pricing/:id/activate` | Admin | Make active for its `serviceType` and deactivate the previous active list of that type. *Planned.* |
 
-### 6.6 Bookings — `/api/bookings` (Phase 7 — estimate only)
+### 6.6 Bookings — `/api/bookings` (Phases 7–8 — estimate + persistence live)
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | POST | `/api/bookings/estimate` | Customer (`protect` + `authorize`) | Body: `{ vehicleId, currentPercent, targetPercent, serviceType?: 'standard' \| 'emergency', distanceKm? }`. Percents are numeric 0–100 (numeric strings cast; `0` valid) with target > current enforced — violations are field-level `422`. The vehicle must be the customer's own active vehicle, else `404 VEHICLE_NOT_FOUND`. Battery capacity comes from the saved vehicle; client-sent price fields are ignored. Returns `200 data.estimate` = full server breakdown (`requiredKwh, chargingCost, distanceKm, chargeableKm, distanceFee, emergencySurcharge, subtotal, gstPercent, gstAmount, totalAmount, currency, pricingId, serviceType, isEmergency, vehicle summary`) with `saved: false`. **Saves nothing — there is no `Booking` document in Phase 7.** No active charging pricing → `400 PRICING_NOT_CONFIGURED`. **Live in Phase 7.** |
-| POST | `/api/bookings` | Customer | Body: `{ vehicleId, location: { lat, lng }, address, connectorType, requestedKwh }`. Creates `Pending` booking with `estimatedPrice`. Emits `booking:new` / `booking:updated`. *Planned (Phase 9 — booking saving).* |
-| GET | `/api/bookings` | Auth (role-scoped) | Customer → own bookings; Driver → bookings assigned to them; Admin → all. Filters: `status, paymentStatus, from, to, search (bookingNumber)`. |
-| GET | `/api/bookings/available` | Driver (approved) | Pending bookings with `driver: null` (customer phone/location hidden; shows connector, requestedKwh, approximate area, estimated price). |
-| GET | `/api/bookings/:id` | Customer (owner) / assigned Driver / Admin | Full booking; fields are tailored to the viewer (driver sees customer contact only when assigned). Includes `statusHistory` and pricing snapshots. |
-| POST | `/api/bookings/:id/accept` | Driver (approved, available, compatible idle van) | Atomic `Pending → Accepted`; sets driver/van, computes `distanceKm`, refreshes `estimatedPrice`. `409` if already taken. |
-| POST | `/api/bookings/:id/assign` | Admin | Body: `{ driverId, vanId }`. Assigns from `Pending` or reassigns while `Accepted` (releases the previous driver/van). Same eligibility checks as accept. |
-| PATCH | `/api/bookings/:id/status` | Assigned Driver | Body: `{ status, deliveredKwh?, note? }`. Allowed: `On The Way`, `Arrived`, `Charging`, `Completed` (with `deliveredKwh`). Any other transition → `400`. |
-| POST | `/api/bookings/:id/cancel` | Customer (owner) / Admin | Body: `{ reason }`. Allowed from `Pending`, `Accepted`, `On The Way`, `Arrived`. Releases driver/van, sets `cancellation`, emits update. |
+| POST | `/api/bookings` | Customer (`protect` + `authorize`) | Body: `{ vehicleId, currentPercent, targetPercent, serviceType?, location: { lat, lng, address? } }`. Same percent validation as estimate plus required pin coordinates (lat −90..90, lng −180..180). **Price is recalculated server-side at `distanceKm: 0`; client-sent price/status/payment/driver fields are ignored.** Creates a `Pending` booking (`driver: null`, `paymentStatus: 'unpaid'`, breakdown snapshot + `totalAmount`, `Pending` history entry), notifies the customer and all active admins, returns `201 data.booking` (public serializer with vehicle summary). **Live in Phase 8.** |
+| GET | `/api/bookings/my` | Customer | Own bookings newest first; optional `?status=` (validated enum, else `422`). Each booking carries its vehicle summary and `review` (or `null`). **Live in Phase 8.** |
+| GET | `/api/bookings` | Auth (role-scoped) | Customer → own; Driver → assigned; Admin → all. *Planned (Phase 10 lifecycle listing).* |
+| GET | `/api/bookings/available` | Driver (approved) | Pending bookings with `driver: null` (customer phone/location hidden). *Planned (Phase 10).* |
+| GET | `/api/bookings/:id` | Customer (owner) / assigned Driver (`driver` User ref) / Admin — everyone else `404` | Full booking with vehicle summary, `statusHistory`, stored breakdown and review. **Live in Phase 8** (viewer-tailored contact fields arrive with driver profiles). |
+| PUT | `/api/bookings/:id/cancel` | Customer (owner) / Admin; assigned driver `403`, others `404` | Body: `{ reason? ≤200 }`. Only `Pending`/`Accepted` (`409 BOOKING_NOT_CANCELLABLE` otherwise). Sets `Cancelled` + `cancellation` + history entry; notifies customer (and driver when assigned). **Live in Phase 8** (`PUT`, not the originally planned `POST`). |
+| POST | `/api/bookings/:id/accept` | Driver (approved, available, compatible idle van) | Atomic `Pending → Accepted`; sets driver/van, computes `distanceKm`, refreshes price. `409` if already taken. *Planned (Phase 10).* |
+| POST | `/api/bookings/:id/assign` | Admin | Body: `{ driverId, vanId }`. Assigns/reassigns. *Planned (Phase 10).* |
+| PATCH | `/api/bookings/:id/status` | Assigned Driver | Body: `{ status, deliveredKwh?, note? }`. Allowed: `On The Way`, `Arrived`, `Charging`, `Completed` (with `deliveredKwh`). *Planned (Phase 10).* |
 
 ### 6.7 Payments — `/api/payments`
 
@@ -1049,24 +1065,31 @@ Data source: `server/src/utils/sampleStations.js` — a small hardcoded list, cl
 | PATCH | `/api/assistance/:id/status` | Assigned Driver | Body: `{ status, note? }`. Allowed: `On The Way`, `Arrived`, `Completed`. |
 | POST | `/api/assistance/:id/cancel` | Customer (owner) / Admin | Body: `{ reason }`. Allowed before `Completed`; releases driver/van. |
 
-### 6.11 Reviews — `/api/reviews`
+### 6.11 Reviews — `/api/reviews` (Phase 8 — create + mine live)
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| POST | `/api/reviews` | Customer (owner) | Body: `{ bookingId, rating (1-5), comment? }`. Booking must be `Completed`; one review per booking (`409` on duplicate). Updates driver rating aggregates. |
-| GET | `/api/reviews/booking/:bookingId` | Customer (owner) / assigned Driver / Admin | The review for a booking (if any). |
-| GET | `/api/reviews/driver/:driverId` | Auth | Visible reviews for a driver (newest first, paginated), plus `ratingAvg`, `ratingCount`. |
-| GET | `/api/reviews` | Admin | All reviews including hidden; filter `isHidden`, `driver`. |
-| PATCH | `/api/reviews/:id/visibility` | Admin | Body: `{ isHidden }`. Recalculates the driver's `ratingAvg` / `ratingCount`. |
+| POST | `/api/reviews` | Customer | Body: `{ bookingId, rating (integer 1–5), comment? ≤500 }`. Booking must be the customer's own (else `404`) and `Completed` (else `400 BOOKING_NOT_COMPLETED`); one review per booking (`409 REVIEW_EXISTS`). Snapshots `booking.driver`; notifies the driver. **Live in Phase 8.** Driver rating aggregates arrive with driver profiles. |
+| GET | `/api/reviews/my` | Customer | Own reviews newest first, each with a booking/vehicle summary. **Live in Phase 8.** |
+| GET | `/api/reviews/booking/:bookingId` | Customer (owner) / assigned Driver / Admin | The review for a booking (if any) — currently served embedded in `GET /api/bookings/:id`; a standalone route is *planned*. |
+| GET | `/api/reviews/driver/:driverId` | Auth | Visible reviews for a driver, plus `ratingAvg`, `ratingCount`. *Planned (Phase 10).* |
+| GET | `/api/reviews` | Admin | All reviews including hidden. *Planned (admin phase).* |
+| PATCH | `/api/reviews/:id/visibility` | Admin | Body: `{ isHidden }`. *Planned (admin phase).* |
 
-### 6.12 Notifications — `/api/notifications`
+### 6.12 Notifications — `/api/notifications` (Phase 8 — list live)
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | `/api/notifications` | Auth | Own notifications, newest first; `unread=true` filter; returns `unreadCount`. |
-| PATCH | `/api/notifications/:id/read` | Auth (recipient) | Mark one as read (`readAt` set). |
-| PATCH | `/api/notifications/read-all` | Auth | Mark all own notifications as read. |
-| DELETE | `/api/notifications/:id` | Auth (recipient) | Delete one own notification. |
+| GET | `/api/notifications` | Auth (`protect`) | Own notifications, newest first (max 100); `?unread=true` filter; returns `unreadCount`. **Live in Phase 8.** |
+| PATCH | `/api/notifications/:id/read` | Auth (recipient) | Mark one as read (`readAt` set). *Planned.* |
+| PATCH | `/api/notifications/read-all` | Auth | Mark all own notifications as read. *Planned.* |
+| DELETE | `/api/notifications/:id` | Auth (recipient) | Delete one own notification. *Planned.* |
+
+### 6.12a Complaints — `/api/complaints` (Phase 8 — Live)
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/complaints` | Customer | Body: `{ category, message (10–1000), bookingId? }`. A related booking must be the customer's own (else `404`). Saves an `open` complaint and notifies all active admins. Admin triage endpoints are *planned*. |
 
 ### 6.13 Admin — `/api/admin`
 
@@ -1089,17 +1112,18 @@ Data source: `server/src/utils/sampleStations.js` — a small hardcoded list, cl
 | Vehicles | 6 (all live in Phase 6) |
 | Stations (sample) | 2 |
 | Pricing | 6 (1 live in Phase 7: `GET /api/pricing/active`) |
-| Bookings | 9 (1 live in Phase 7: `POST /api/bookings/estimate`, saves nothing) |
+| Bookings | 9 (5 live by Phase 8: estimate, create, my, get-by-id, cancel; available/accept/assign/status planned) |
 | Payments | 5 |
 | Drivers | 6 |
 | Service vans | 8 |
 | Assistance | 10 |
-| Reviews | 5 |
-| Notifications | 4 |
+| Reviews | 5 (2 live in Phase 8: `POST /`, `GET /my`) |
+| Notifications | 4 (1 live in Phase 8: `GET /`) |
+| Complaints | 1 (live in Phase 8: `POST /`) |
 | Admin | 1 |
 | Health | 1 |
 
-After Phase 7, **Auth** (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`), **Users** (`/api/users/profile`, `/api/users/change-password`), **Vehicles** (all six `/api/vehicles` endpoints), **Pricing** (`GET /api/pricing/active`), **Bookings estimate** (`POST /api/bookings/estimate` — saves nothing) and **Health** (`/api/health`) are live. Every other endpoint in this section is the plan for a later phase.
+After Phase 8, **Auth** (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`), **Users** (`/api/users/profile`, `/api/users/change-password`), **Vehicles** (all six `/api/vehicles` endpoints), **Pricing** (`GET /api/pricing/active`), **Bookings** (`POST /estimate` (saves nothing), `POST /` (create, server-repriced), `GET /my`, `GET /:id`, `PUT /:id/cancel`), **Reviews** (`POST /`, `GET /my`), **Notifications** (`GET /`) and **Complaints** (`POST /`) and **Health** (`/api/health`) are live. Every other endpoint in this section is the plan for a later phase.
 
 ---
 
@@ -1187,9 +1211,9 @@ Driver availability is **not** a socket event: the driver calls `PATCH /api/driv
 
 ## 8. Folder Structure
 
-Structure after Phase 7 (booking estimate + pricing). Items marked "later" are added in the phases that need them; today the repo contains `AGENTS.md`, `README.md`, `.gitignore`, `docs/`, the `client/` React app (public website, real Login/Signup, the customer dashboard shell with real Dashboard overview + My Profile + My Vehicles + Book Charging/Emergency Charging estimate flow with Leaflet location picker and Booking Summary review, and labelled "Coming soon" placeholders for the remaining customer pages, plus driver/admin placeholder dashboards) and the `server/` API (auth routes, user profile/change-password routes, vehicle routes, pricing active lookup, booking estimate route, middleware, `User` + `Vehicle` + `Pricing` models, admin + pricing seeds, `GET /api/health`). The only remaining empty folder is `client/src/assets/` (kept with `.gitkeep`). The server folders must stay exactly as listed in `AGENTS.md` (`config`, `models`, `controllers`, `routes`, `middleware`, `sockets`, `utils`).
+Structure after Phase 8 (booking persistence, reviews, notifications, complaints). Items marked "later" are added in the phases that need them; today the repo contains `AGENTS.md`, `README.md`, `.gitignore`, `docs/`, the `client/` React app (public website, real Login/Signup, the customer dashboard shell with real Dashboard overview + My Profile + My Vehicles + Book/Emergency Charging with confirm-on-summary + My Bookings history/detail + Reviews + Help & Support complaint form, Leaflet location picker, and labelled "Coming soon" placeholders for the remaining customer pages, plus driver/admin placeholder dashboards) and the `server/` API (auth routes, user profile/change-password routes, vehicle routes, pricing active lookup, booking estimate/create/list/detail/cancel routes, review routes, notification list route, complaint route, middleware, `User` + `Vehicle` + `Pricing` + `Booking` + `Review` + `Notification` + `Complaint` models, admin + pricing seeds, `GET /api/health`). The only remaining empty folder is `client/src/assets/` (kept with `.gitkeep`). The server folders must stay exactly as listed in `AGENTS.md` (`config`, `models`, `controllers`, `routes`, `middleware`, `sockets`, `utils`).
 
-Phase 7 scope notes: **estimates only — no booking is saved** (there is no `Booking` model yet; the summary page's Confirm button is disabled and says so, and My Bookings stays a labelled placeholder). Prices are always calculated on the server from the active `Pricing` list (`npm run seed:pricing` creates the default; without an active list estimates answer `400 PRICING_NOT_CONFIGURED`). The estimate uses `distanceKm: 0` because no van is assigned yet — travel is charged in a later phase once a real van distance exists. Vehicle management remains **customer-only and owner-scoped**. The sample charging-station map is **not** in Phase 7 — the customer Stations page is still a labelled placeholder and the map arrives in Phase 8. Public registration is still **customer-only**; the `Driver` model/profile, driver onboarding and admin user/pricing management are deferred to later phases. `/driver/dashboard` and `/admin/dashboard` remain clearly labeled "Placeholder dashboard" screens. Inside the customer shell, Dashboard overview, My Profile, My Vehicles and the estimate flow are real; My Bookings, Roadside Help, My Requests, Charging Stations and Notifications are clearly labelled "Coming soon" placeholders, and the remaining dashboard stat cards show `—` / "No data yet" until real booking and payment data exists (no invented numbers; Saved vehicles shows the real count). The Contact form is still a browser-validated demo that clearly says no message was sent; testimonial stories, contact details and the rate card remain marked as sample/demo content.
+Phase 8 scope notes: **bookings persist as `Pending`** with a server-recalculated price snapshot (client price/status/payment fields ignored; a map pin is required; no payment is taken — `paymentStatus` stays `unpaid`). There is still **no driver assignment or status advancement API**: bookings stay `Pending` (or `Cancelled`) until the driver phase, so reviews of `Completed` bookings can only happen once that phase (or a manual DB update in dev) completes a booking. Notifications are saved in MongoDB and listable via the API, with no bell/page UI or Socket.IO push yet. Prices are always calculated on the server from the active `Pricing` list (`npm run seed:pricing` creates the default; without an active list estimates/creation answer `400 PRICING_NOT_CONFIGURED`). Creation uses `distanceKm: 0` because no van is assigned yet — the distance fee refresh arrives with van assignment. Vehicle management remains **customer-only and owner-scoped**. The sample charging-station map is **not** in Phase 8 — the customer Stations page is still a labelled placeholder and the map arrives in Phase 9. Public registration is still **customer-only**; the `Driver` model/profile, driver onboarding and admin user/pricing/booking management are deferred to later phases. `/driver/dashboard` and `/admin/dashboard` remain clearly labeled "Placeholder dashboard" screens. Inside the customer shell, Dashboard overview, My Profile, My Vehicles, the booking flow, Reviews and Help & Support are real; Roadside Help, My Requests, Charging Stations and Notifications are clearly labelled "Coming soon" placeholders, and the remaining dashboard stat card (Total spent) shows `—` / "No data yet" until payments exist (no invented numbers; Saved vehicles / Active bookings / Completed rescues show real counts). The Contact form is still a browser-validated demo that clearly says no message was sent; testimonial stories, contact details and the rate card remain marked as sample/demo content.
 
 ```text
 EV - Rescue/
@@ -1222,10 +1246,12 @@ EV - Rescue/
 │       │   ├── apiError.js        # parseApiError: Axios error -> { message, fieldErrors }
 │       │   ├── authValidation.js  # Browser-side Login/Signup + profile/change-password checks (server validates again)
 │       │   ├── customerNav.js     # Customer sidebar groups/items + getCustomerPageTitle(pathname)
-│       │   ├── formatDate.js      # formatDate(value) -> "28 Dec 2026" (dashboard account card)
+│       │   ├── formatDate.js      # formatDate / formatDateTime for display (dashboard, timelines)
 │       │   ├── vehicleData.js     # Popular Indian EV quick-fill dataset + vehicleType/connectorType options
 │       │   ├── vehicleValidation.js # Add/Edit Vehicle browser checks + payload builder (server validates again)
-│       │   ├── bookingValidation.js # Book Charging percent/target checks + estimate payload builder
+│       │   ├── bookingValidation.js # Book Charging percent/target checks + estimate/create payload builders
+│       │   ├── reviewValidation.js  # Review rating/comment browser checks
+│       │   ├── complaintValidation.js # Help complaint topic/message checks + payload builder
 │       │   ├── formatCurrency.js    # formatINR(value) -> "₹573.95" (display only)
 │       │   └── (later) constants.js
 │       ├── services/              # Axios wrappers for backend modules
@@ -1233,9 +1259,11 @@ EV - Rescue/
 │       │   ├── auth.service.js    # registerRequest, loginRequest, fetchMe
 │       │   ├── user.service.js    # updateProfileRequest (PUT /users/profile), changePasswordRequest (PUT /users/change-password)
 │       │   ├── vehicle.service.js # fetch/create/update/setDefault/delete vehicle requests (/vehicles)
-│       │   ├── booking.service.js # estimatePriceRequest (POST /bookings/estimate; saves nothing)
-│       │   └── (later) station, assistance, payment,
-│       │                review, notification, driver, admin .service.js files
+│       │   ├── booking.service.js # estimate/create/list-my/get/cancel booking requests (/bookings)
+│       │   ├── review.service.js  # createReviewRequest, fetchMyReviewsRequest (/reviews)
+│       │   ├── notification.service.js # fetchNotificationsRequest (/notifications)
+│       │   ├── complaint.service.js # createComplaintRequest (/complaints)
+│       │   └── (later) station, assistance, payment, driver, admin .service.js files
 │       ├── context/
 │       │   ├── AuthContext.jsx    # AuthProvider: user, loading, login, register, logout, updateUser; verifies saved token via GET /auth/me
 │       │   └── authContext.js     # createContext(null) kept separate so AuthContext.jsx only exports components
@@ -1261,18 +1289,21 @@ EV - Rescue/
 │       │   │   ├── Login.jsx      # "/login" real login form + role-based redirect
 │       │   │   └── Signup.jsx     # "/signup" real customer sign-up form (customer accounts only)
 │       │   ├── customer/
-│       │   │   ├── Dashboard.jsx     # "/customer/dashboard" real overview: greeting, stat cards ("—" / "No data yet", Saved vehicles live), quick actions, account card
+│       │   │   ├── Dashboard.jsx     # "/customer/dashboard" real overview: greeting, stat cards (vehicles/bookings live, spent "—"), quick actions, account card
 │       │   │   ├── Profile.jsx       # "/customer/profile" edit name + phone, read-only email, change password
-│       │   │   ├── NewBooking.jsx    # "/customer/bookings/new" real estimate form (vehicle, percents, map pin/geolocation, server price)
+│       │   │   ├── NewBooking.jsx    # "/customer/bookings/new" estimate form (vehicle, percents, map pin/geolocation, server price)
 │       │   │   ├── EmergencyBooking.jsx # "/customer/bookings/emergency/new" same form locked to Emergency
-│       │   │   ├── BookingSummary.jsx # "/customer/bookings/new/summary" review page (router state; Confirm disabled in Phase 7)
-│       │   │   ├── Bookings.jsx      # "/customer/bookings" labelled placeholder (bookings are not saved yet)
+│       │   │   ├── BookingSummary.jsx # "/customer/bookings/new/summary" review + Confirm (creates the Pending booking)
+│       │   │   ├── Bookings.jsx      # "/customer/bookings" real history: status filter, cards, empty/error states
+│       │   │   ├── BookingDetails.jsx # "/customer/bookings/:id" detail: snapshot breakdown, timeline, cancel, review
+│       │   │   ├── Reviews.jsx       # "/customer/reviews" rate completed bookings + my reviews list
+│       │   │   ├── Help.jsx          # "/customer/help" Help & Support complaint form + sample-labelled contacts
 │       │   │   ├── NewAssistance.jsx # "/customer/assistance/new" labelled "Coming soon" placeholder
 │       │   │   ├── AssistanceList.jsx# "/customer/assistance" labelled "Coming soon" placeholder
 │       │   │   ├── Vehicles.jsx      # "/customer/vehicles" real garage: cards, empty/loading/error states, add/edit/delete/default
 │       │   │   ├── Stations.jsx      # "/customer/stations" labelled "Coming soon" placeholder (sample map in a later phase)
 │       │   │   ├── Notifications.jsx # "/customer/notifications" labelled "Coming soon" placeholder
-│       │   │   └── (later) BookingDetails.jsx (live tracking, pay, review), AssistanceDetails.jsx, and the real tools behind the placeholders
+│       │   │   └── (later) AssistanceDetails.jsx, live tracking inside BookingDetails, and the real tools behind the placeholders
 │       │   ├── driver/
 │       │   │   ├── Dashboard.jsx  # "/driver/dashboard" placeholder (role-guarded)
 │       │   │   └── (later) AvailableJobs.jsx (pending jobs pool), ActiveJob.jsx (status, location, deliveredKwh),
@@ -1311,10 +1342,13 @@ EV - Rescue/
 │       │   ├── map/
 │       │   │   └── LocationPicker.jsx   # Leaflet+OSM pin picker: click/drag pin, "Use my current location" (geolocation)
 │       │   ├── booking/
-│       │   │   └── PriceEstimationCard.jsx # Server price breakdown card (estimate only)
+│       │   │   ├── PriceEstimationCard.jsx # Server price breakdown card (estimate + stored snapshot)
+│       │   │   └── StatusBadge.jsx       # Colour-coded booking status pill
+│       │   ├── review/
+│       │   │   └── RatingInput.jsx       # Interactive/read-only 1–5 star picker
 │       │   └── home/              # Home sections: Hero, AboutSection, ServicesSection, HowItWorksSection,
 │       │                          # WhyChooseSection, PricingSection, TestimonialsSection, FaqSection, ContactSection
-│       │                          # later: StationsMap/LiveTrackingMap, assistance/, payment/, review/,
+│       │                          # later: StationsMap/LiveTrackingMap, assistance/, payment/,
 │       │                          # NotificationBell, UserMenu, EmptyState, Spinner
 │
 └── server/                        # Node.js + Express (ES modules)
@@ -1332,23 +1366,32 @@ EV - Rescue/
         │   ├── User.js            # Phase 4: name, email, phone, passwordHash, role, isActive, lastLoginAt, timestamps
         │   ├── Vehicle.js         # Phase 6: owner, vehicleType, brand, model, batteryCapacityKwh, connectorType, plateNumber, isDefault, isActive
         │   ├── Pricing.js         # Phase 7: name, serviceType, currency, baseFee, perKwhRate, perKmRate, freeKm, emergencySurcharge, gstPercent, isActive
-        │   └── (later) Driver.js, ServiceVan.js, Booking.js,
-        │                AssistanceRequest.js, Payment.js, Review.js, Notification.js
+        │   ├── Booking.js         # Phase 8: customer, vehicle, driver(null), serviceType, batteries, location, priceBreakdown, status/history, paymentStatus
+        │   ├── Review.js          # Phase 8: booking(unique), customer, driver snapshot, rating 1-5, comment, isHidden
+        │   ├── Notification.js    # Phase 8: recipient, type, title, message, data, link, isRead/readAt
+        │   ├── Complaint.js       # Phase 8: user, booking?, category, message, status
+        │   └── (later) Driver.js, ServiceVan.js, AssistanceRequest.js, Payment.js
         ├── controllers/
         │   ├── auth.controller.js # register (customer only), login, getMe
         │   ├── user.controller.js # updateProfile (own name + phone), changePassword (bcrypt verify + re-hash)
         │   ├── vehicle.controller.js # owner-scoped CRUD, set default, soft delete + default promotion
         │   ├── pricing.controller.js # getActivePricing (any logged-in role)
-        │   ├── booking.controller.js # estimatePrice only (Phase 7; saves nothing)
-        │   └── (later) station, payment, driver, van, assistance, review, notification, admin controllers
+        │   ├── booking.controller.js # estimate + create/list-my/get/cancel (server-repriced, owner-scoped)
+        │   ├── review.controller.js  # create (own Completed, once) + list mine
+        │   ├── notification.controller.js # list own (+ unreadCount)
+        │   ├── complaint.controller.js # create for Help & Support (admins notified)
+        │   └── (later) station, payment, driver, van, assistance, admin controllers
         ├── routes/
-        │   ├── index.js           # mounts /auth, /users, /vehicles, /bookings, /pricing and GET /api/health under /api
+        │   ├── index.js           # mounts /auth, /users, /vehicles, /bookings, /pricing, /reviews, /notifications, /complaints and GET /api/health under /api
         │   ├── auth.routes.js     # express-validator chains + rate limiters + validate + controller
         │   ├── user.routes.js     # protect + validators (read-only fields rejected) + updateProfile / changePassword
         │   ├── vehicle.routes.js  # protect + authorize(customer) + vehicle validators + CRUD/default/delete
         │   ├── pricing.routes.js  # protect + GET /active
-        │   ├── booking.routes.js  # protect + authorize(customer) + percent validators + POST /estimate
-        │   └── (later) station, payment, driver, van, assistance, review, notification, admin routes
+        │   ├── booking.routes.js  # protect (+customer for write/list) + percent/location validators + estimate/create/my/get/cancel
+        │   ├── review.routes.js   # protect + authorize(customer) + rating validators + POST / + GET /my
+        │   ├── notification.routes.js # protect + GET /
+        │   ├── complaint.routes.js    # protect + authorize(customer) + category/message validators + POST /
+        │   └── (later) station, payment, driver, van, assistance, admin routes
         ├── middleware/
         │   ├── auth.middleware.js     # protect: verify JWT, load fresh user, reject missing/inactive
         │   ├── role.middleware.js     # authorize(...roles)
@@ -1364,16 +1407,21 @@ EV - Rescue/
             ├── asyncHandler.js        # wraps async controllers, forwards errors
             ├── generateToken.js       # jwt.sign({ sub, role }); refuses placeholder/empty JWT_SECRET
             ├── phone.js               # normalizePhone + PHONE_PATTERN (10-15 digits, optional +)
-            ├── constants.js           # ROLES / USER_ROLES, VEHICLE_TYPES, CONNECTOR_TYPES, BOOKING_SERVICE_TYPES (more enums later)
+            ├── constants.js           # ROLES / USER_ROLES, VEHICLE_TYPES, CONNECTOR_TYPES, BOOKING_SERVICE_TYPES, BOOKING_STATUSES, PAYMENT_STATUSES, COMPLAINT_* (more enums later)
             ├── plateNumber.js           # normalizePlateNumber + PLATE_NUMBER_PATTERN (server-wide plate format)
             ├── priceCalculator.js     # calculateChargingPrice: battery %, distance, emergency -> INR breakdown (round2)
+            ├── notify.js              # createNotification (best-effort) + notifyAdmins fan-out
             ├── publicUser.js          # toPublicUser(user): explicit public fields (never passwordHash)
             ├── publicVehicle.js       # toPublicVehicle(vehicle): explicit public vehicle fields
             ├── publicPricing.js       # toPublicPricing(pricing): explicit public price-list fields
+            ├── publicBooking.js       # toPublicBooking(booking, vehicle, review): explicit public booking fields
+            ├── publicReview.js        # toPublicReview(review, bookingSummary?)
+            ├── publicNotification.js  # toPublicNotification(notification)
+            ├── publicComplaint.js     # toPublicComplaint(complaint)
             ├── seedAdmin.js           # npm run seed:admin: creates/updates admin from ADMIN_* env vars
             ├── seedPricing.js         # npm run seed:pricing: creates/updates + activates the default charging rates
             └── (later) haversine.js, bookingStatus.js, generateReference.js,
-                        verifyRazorpaySignature.js, notify.js, socket.js, sampleStations.js
+                        verifyRazorpaySignature.js, socket.js, sampleStations.js
 ```
 
 **Package scripts**
@@ -1400,19 +1448,20 @@ Rule 5 of `AGENTS.md`: never fake features; label anything simulated. This table
 | Area | Classification | Details and required labeling |
 |---|---|---|
 | Accounts, login, JWT, RBAC | **Real (Phase 4 core + Phase 5 profile/password)** | bcrypt hashing (12 rounds), JWT auth, customer-only public sign-up, login, `/api/auth/me`, editing own name + phone (`PUT /api/users/profile`), changing own password with current-password verification (`PUT /api/users/change-password`), `protect` + `authorize` middleware, login/register rate limiting (in-memory store), seeded admin. Not built yet: changing email, avatar upload, admin user activation/deactivation, driver accounts/`Driver` profile, email/SMS verification, password reset (no mail/SMS provider in the stack) and token revocation (an already-issued JWT stays valid until it expires, including after a password change). |
-| Customer dashboard shell | **Real shell; real overview + profile + vehicles + estimate flow; unbuilt tools are placeholders** | `CustomerLayout` (sidebar, mobile drawer, topbar, logout), Dashboard overview, My Profile, My Vehicles, Book Charging/Emergency Charging (estimate form + map + summary review) are real. Dashboard stat cards show `—` / "No data yet" until bookings and payments exist — no sample numbers — except Saved vehicles, which shows the customer's real vehicle count (or `0`). My Bookings, Roadside Help, My Requests, Charging Stations and Notifications are labelled **Coming soon** placeholder pages with no fake data. Driver/admin dashboards remain labelled **Placeholder dashboard** screens. |
+| Customer dashboard shell | **Real shell; real overview + profile + vehicles + booking flow + reviews/help; unbuilt tools are placeholders** | `CustomerLayout` (sidebar, mobile drawer, topbar, logout), Dashboard overview, My Profile, My Vehicles, Book/Emergency Charging (estimate + confirm), My Bookings history/detail, Reviews and Help & Support are real. Dashboard stat cards show `—` / "No data yet" until payments exist — no sample numbers — except Saved vehicles / Active bookings / Completed rescues, which show real counts. Roadside Help, My Requests, Charging Stations and Notifications pages are labelled **Coming soon** placeholders with no fake data (notifications themselves are saved and API-listable). Driver/admin dashboards remain labelled **Placeholder dashboard** screens. |
 | Customer vehicles (garage) | **Real (Phase 6)** | Owner-only CRUD under `/api/vehicles` (another customer's vehicle answers `404`); add/edit modal form, delete-confirmation modal, set-default, soft delete with default promotion, duplicate active plate rejected (`409`). The popular-EV quick-fill dataset (`utils/vehicleData.js`) only pre-fills editable form fields — battery/connector values are a convenience guide the UI tells users to verify; nothing is auto-saved from it. |
 | Database | **Real** | MongoDB Atlas via Mongoose. |
-| Pricing | **Real (Phase 7 seeded list)** | Calculated only on the server (`utils/priceCalculator.js`) from the active `Pricing` list; the browser never sends a price. Seed rates (₹49 + ₹18/kWh + ₹12/km after 5 free km + ₹150 emergency, 18% GST) match the public sample rate card and are project defaults, not fetched market data. Admin price-list management and stored booking snapshots arrive in later phases. |
-| Booking estimate | **Real (Phase 7, estimate only)** | `POST /api/bookings/estimate` returns the server breakdown (`saved: false`) for the customer's own saved vehicle; Book Charging / Emergency Charging / Booking Summary pages show it with "Estimate only" labelling and a disabled Confirm button. **No booking is saved in Phase 7.** |
-| Booking and assistance lifecycle | **Planned (Phase 9+)** | Status transitions enforced server-side, `statusHistory` recorded, live updates over Socket.IO — once booking persistence exists. Until then no booking lifecycle is implied by the UI. |
+| Pricing | **Real (Phase 7 seeded list)** | Calculated only on the server (`utils/priceCalculator.js`) from the active `Pricing` list; the browser never sends a price. Seed rates (₹49 + ₹18/kWh + ₹12/km after 5 free km + ₹150 emergency, 18% GST) match the public sample rate card and are project defaults, not fetched market data. Admin price-list management arrives in a later phase. |
+| Booking estimate | **Real (saves nothing)** | `POST /api/bookings/estimate` returns the server breakdown (`saved: false`) for the customer's own saved vehicle; the estimate card is badged "Estimate only". Estimates never create bookings. |
+| Booking persistence | **Real (Phase 8, Pending only)** | `POST /api/bookings` server-reprices and stores a `Pending` booking with its breakdown snapshot (`paymentStatus: 'unpaid'`, `driver: null`); history/detail/cancel (Pending/Accepted) work over the API for owner/assigned driver/admin only. No payment is taken and no van is assigned yet — the UI says so. |
+| Booking lifecycle + assistance | **Planned (Phase 10+)** | Accept/assign, status advancement to `Completed` (with `deliveredKwh`), distance-fee refresh at acceptance and live updates over Socket.IO arrive with driver accounts. Until then bookings remain `Pending`/`Cancelled` via the API (QA simulated completion by direct DB update only). |
 | Driver live location | **Real (browser-dependent)** | Sent from the driver's browser geolocation while a job is active. Needs HTTPS or `localhost` plus location permission. If permission is denied, no van marker is shown (no fake movement). No background/native tracking. |
 | Maps | **Real** | Leaflet with OpenStreetMap public tile servers. No routing or geocoding engine: location is a map pin plus a typed address; `distanceKm` is straight-line Haversine, not road distance; no ETA is shown. |
 | Charging stations | **Simulated (sample data)** | Static list in `server/src/utils/sampleStations.js`. API responses include `simulated: true`; UI shows a "Sample station data — demo only" banner and "Not live availability" note. Not affiliated with real operators; no live connector status or prices. |
 | Energy delivered (kWh) | **Driver-reported** | The driver types `deliveredKwh` at completion; it is not measured by charging hardware. UI labels it "Driver-reported energy (kWh)" and the final price is based on it. No OCPP/charger telemetry integration. |
 | Payments and refunds | **Razorpay TEST mode** | Real Razorpay SDK flow (order creation, Checkout, HMAC signature verification, refund API) using test keys. Only test cards/UPI work; no real money moves. UI shows a "Test mode — no real payment" badge; docs never call it live payments. No webhooks: the verify endpoint is authoritative. |
-| Notifications | **Real (in-app)** | Saved in MongoDB and pushed in real time over Socket.IO. No email, SMS or push notifications. |
-| Reviews and driver ratings | **Real** | Stored per completed booking; driver averages aggregated from visible reviews; admin moderation. |
+| Notifications | **Real in-app (Phase 8, DB + API)** | Saved in MongoDB on booking created/cancelled, review received and complaints received (admins); listable at `GET /api/notifications` with `unreadCount`. No bell/page UI and no Socket.IO push yet. No email, SMS or push notifications. |
+| Reviews and driver ratings | **Real storage (Phase 8); aggregates planned** | One review per Completed booking by its customer (`POST /api/reviews`, `GET /api/reviews/my`). Driver `ratingAvg`/`ratingCount` aggregation and admin moderation arrive with driver profiles/admin. |
 | Dispatch | **Manual** | First eligible driver to accept, or admin assigns. No automatic nearest-driver algorithm, no route optimization. |
 | Driver verification | **Manual admin approval** | Driver types license number and expiry; admin approves/rejects/suspends. No document upload, OCR, or government registry check. |
 | Roadside assistance workflow | **Real request workflow** | Request, price, assignment, status, tracking and test payment are real software. The physical roadside help itself is performed by the driver, as in real life. |
@@ -1423,13 +1472,13 @@ Rule 5 of `AGENTS.md`: never fake features; label anything simulated. This table
 **UI labeling checklist** (must appear wherever the feature is shown):
 
 1. Stations page/map: "Sample stations (demo data) — not live availability".
-2. Before completion: prices are labeled "Estimate" (Phase 7 estimate card + summary carry an "Estimate only" badge and state that no booking is saved yet); the final amount is labeled "Final price" and only exists after `Completed`.
+2. Before completion: prices are labeled "Estimate" (the estimate card carries an "Estimate only" badge); a confirmed booking's stored breakdown is shown on its detail page as its booked estimate. The final amount is labeled "Final price" and only exists after `Completed` (later phase).
 3. Delivered energy input and final breakdown: "Energy delivered is reported by the driver".
 4. Payment screens: "Razorpay Test Mode — no real money is charged".
 5. Distance-based charges: note that distance is straight-line from the van's position at acceptance and excludes road routing/ETA.
 6. Available driver jobs: pending customer phone/location are hidden until the job is accepted.
 7. Driver/admin dashboards (`/driver/dashboard`, `/admin/dashboard`): labeled "Placeholder dashboard" with a note that the listed tools are not live yet; they show only real account details returned by `/api/auth/me`.
-8. Customer dashboard: overview stat cards show `—` and "No data yet" until real data exists (Saved vehicles is now a real count); unfinished customer pages (My Bookings, Roadside Help, My Requests, Charging Stations, Notifications) carry a "Coming soon" badge and an explicit "This page is a placeholder." note. Book Charging/Emergency Charging are real estimate forms whose pages state that bookings are not saved yet.
+8. Customer dashboard: overview stat cards show `—` and "No data yet" until real data exists (Saved vehicles / Active bookings / Completed rescues are real counts; Total spent stays `—` until payments); unfinished customer pages (Roadside Help, My Requests, Charging Stations, Notifications) carry a "Coming soon" badge and an explicit "This page is a placeholder." note. Book Charging states that confirming saves a `Pending` booking with no payment taken yet; Help & Support labels its email/phone/support-hours as sample demo details. Bookings stuck at `Pending` must not imply a van is on its way — assignment/tracking copy says it arrives in a later phase.
 9. Signup/Login: public sign-up creates customer accounts only; the page and docs say driver onboarding and admin tools arrive in later phases.
 
 ---
@@ -1441,7 +1490,8 @@ Rule 5 of `AGENTS.md`: never fake features; label anything simulated. This table
 - **Service area:** no geofencing in v1; any valid coordinates are accepted. Sample stations cover a small demo area (near the configured demo city) and the UI says so.
 - **Currency and tax:** INR only. `gstPercent` is a configurable pricing field (seeded at 18% GST) and is not a statutory tax filing feature. Prices are always calculated on the server (`priceCalculator.js`) from the active `Pricing` list — the client never sends a price, and the estimate ignores any price fields it does send.
 - **Payment timing:** payment is collected only after completion (no advance, no pre-authorization, no cancellation fee). Unpaid completed jobs stay visible to admin.
-- **One active pricing list per service type** (`charging`, `roadside`). Phase 7 seeds only `charging` (`npm run seed:pricing`); if no active list exists, estimates and `GET /api/pricing/active` return a clear `400 PRICING_NOT_CONFIGURED`. The Phase 7 estimate uses `distanceKm: 0` (no van assigned yet), so its distance fee is ₹0 with the UI saying travel is added once a van is assigned.
+- **One active pricing list per service type** (`charging`, `roadside`). Phase 7 seeds only `charging` (`npm run seed:pricing`); if no active list exists, estimates, booking creation and `GET /api/pricing/active` return a clear `400 PRICING_NOT_CONFIGURED`. Estimates and creation use `distanceKm: 0` (no van assigned yet), so the distance fee is ₹0 with the UI saying travel is added once a van is assigned.
+- **Booking Phase 8 limits:** created bookings are always `Pending` with `driver: null`, `paymentStatus: 'unpaid'` and a frozen server-side `priceBreakdown` snapshot at distance 0; location is plain `{lat,lng,address}` (GeoJSON + `bookingNumber` arrive with driver assignment). Notifications are DB records listable via API (no Socket.IO push or bell UI yet). Reviews require a `Completed` booking, which no API can produce until the driver phase — QA simulated completion with a direct DB update.
 - **One van per driver** (active assignment). A driver needs an approved profile and an assigned idle van to accept jobs.
 - **Roles:** users cannot change their own role. Phase 4 public sign-up creates `customer` accounts only; `admin` is created by `npm run seed:admin`; driver accounts and the `Driver` profile are not open for public sign-up and arrive in a later phase. Profile editing can only change `name` and `phone` — `email`, `role` and `isActive` remain server-controlled (attempts to send them are rejected with `422`).
 - **Time zone:** timestamps stored in UTC; the client formats them in local time.

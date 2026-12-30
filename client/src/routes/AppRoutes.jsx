@@ -8,13 +8,16 @@ import Login from '../pages/auth/Login.jsx'
 import Signup from '../pages/auth/Signup.jsx'
 import AssistanceList from '../pages/customer/AssistanceList.jsx'
 import BookingSummary from '../pages/customer/BookingSummary.jsx'
+import BookingDetails from '../pages/customer/BookingDetails.jsx'
 import Bookings from '../pages/customer/Bookings.jsx'
 import CustomerDashboard from '../pages/customer/Dashboard.jsx'
 import EmergencyBooking from '../pages/customer/EmergencyBooking.jsx'
+import Help from '../pages/customer/Help.jsx'
 import NewAssistance from '../pages/customer/NewAssistance.jsx'
 import NewBooking from '../pages/customer/NewBooking.jsx'
 import Notifications from '../pages/customer/Notifications.jsx'
 import CustomerProfile from '../pages/customer/Profile.jsx'
+import Reviews from '../pages/customer/Reviews.jsx'
 import Stations from '../pages/customer/Stations.jsx'
 import Vehicles from '../pages/customer/Vehicles.jsx'
 import DriverDashboard from '../pages/driver/Dashboard.jsx'
@@ -66,7 +69,10 @@ export default function AppRoutes() {
           <Route path="bookings/new" element={<NewBooking />} />
           <Route path="bookings/emergency/new" element={<EmergencyBooking />} />
           <Route path="bookings/new/summary" element={<BookingSummary />} />
+          <Route path="bookings/:id" element={<BookingDetails />} />
           <Route path="bookings" element={<Bookings />} />
+          <Route path="reviews" element={<Reviews />} />
+          <Route path="help" element={<Help />} />
           <Route path="assistance/new" element={<NewAssistance />} />
           <Route path="assistance" element={<AssistanceList />} />
           <Route path="vehicles" element={<Vehicles />} />
